@@ -23,7 +23,10 @@ async function open({ at = new Date(2026, 11, 28, 18), state, device = 'iPhone 1
   /* iPhone: tapping a button does not take focus from the field being typed in. */
   if (keyboard) await page.addInitScript(() => document.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); }, true));
   await page.goto(base + hash);
+  /* Time passes: a jump, as with a sleeping phone, then two seconds of normal ticking. */
+  const pass = async (s) => { if (s > 2) await page.clock.fastForward((s - 2) * 1000); await page.clock.runFor(Math.min(s, 2) * 1000); };
   const h = {
+    pass,
     ctx, page, text: async (q) => strip(await page.locator(q).first().innerText()), S: () => page.evaluate(() => JSON.parse(localStorage.hadid ?? 'null')),
     tap: (q) => page.locator(q).first().click(), sees: (q, re) => page.waitForFunction(([q, s]) => new RegExp(s).test((document.querySelector(q)?.innerText ?? '').replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ')), [q, re.source], { timeout: 4000, polling: 50 }),
     fill: async (q, v) => { await page.locator(q).first().fill(v); await page.locator(q).first().blur(); await page.waitForTimeout(20); },
@@ -180,6 +183,31 @@ test('cardio shows today’s machine, steps, speed and incline, and moves on by 
   await a.to(new Date(2027, 0, 27, 18)); assert.match(await a.text('.cardio'), /الأسبوع 5–6، 28 دقيقة/); assert.match(await a.text(part(2)), /6 مرات.* 1 د قوي 6 السرعة كم\/س 6% الارتفاع 2 د خفيف 5/); assert.equal(await a.page.locator('.prof i').count(), 14);
   await a.to(new Date(2027, 5, 2, 18)); assert.match(await a.text('.cardio'), /الأسبوع 7–8، 31 دقيقة/);
 });
+test('guided cardio leads through the stairs session, step by step, and saves it', async () => {
+  const a = await open(), go = a.pass; await a.tap('[data-a=cStart]'); await a.sees('.now', /اطلع على جهاز المشي اضبطه على هذا، وبعدها اضغط الزر\. 4\.5 السرعة كم\/س 0% الارتفاع/);
+  await go(30); assert.match(await a.text('#ctm'), /5:00/); assert.match(await a.text('.ctl'), /شيل الجوال من الصامت/); await a.tap('[data-a=cPause]'); await go(60); assert.match(await a.text('#ctm'), /^(4:0[01]|3:5\d)$/); assert.match(await a.text('.ctl'), /باقي 1(9:0[01]|8:5\d) على النهاية/); assert.match(await a.text('#cnext'), /التالي: الدرج المتحرك/);
+  await go(245); assert.match(await a.text('.now'), /اطلع على الدرج المتحرك .* 3 السرعة \(Level\)/); await go(100); assert.match(await a.text('#ctm'), /1:00/); assert.equal(await a.page.locator('.coach.hot').count(), 0);
+  await a.tap('[data-a=cPause]'); assert.match(await a.text('.now'), /^قوي الجولة 1 من 5 3 السرعة/); assert.equal(await a.page.locator('.coach.hot').count(), 1); assert.match(await a.text('#cnext'), /التالي: دقيقة على سرعة 1/);
+  await go(52); assert.equal(await a.page.locator('.coach.soon').count(), 1); await go(10); assert.match(await a.text('.now'), /^خفيف الجولة 1 من 5 1 السرعة/); assert.equal(await a.page.locator('.coach.hot').count(), 0);
+  await a.tap('[data-a=cPause]'); await go(300); assert.match(await a.text('.now'), /خفيف موقوف/); await a.page.reload(); assert.match(await a.text('.now'), /خفيف موقوف/); assert.match(await a.text('#ctm'), /0:5\d/); await a.tap('[data-a=cPause]'); await go(65); assert.match(await a.text('.now'), /قوي الجولة 2 من 5/);
+  await a.tap('.xtop [data-a=back]'); await a.sees('.cardio .btn', /رجوع للمؤقت/); await go(60); assert.match(await a.text('#toast'), /دقيقة على سرعة 1/); await a.tap('[data-a=cOpen]'); await a.sees('.now', /الجولة 2 من 5/);
+  await go(7 * 60); await a.sees('.now', /اطلع على جهاز المشي .* 4 السرعة/); assert.equal((await a.S())?.logs?.['2026-12-28']?.cardio, undefined); await a.tap('[data-a=cPause]'); await go(301); await a.sees('.now', /خلصت الكارديو انحفظ لك 20 دقيقة/);
+  assert.deepEqual((await a.S()).logs['2026-12-28'].cardio, { min: 20, ok: true }); await a.tap('.ctl .btn'); await a.sees('.cardio', /الدرج المتحرك/); assert.equal(await a.page.locator('.cardio .ck').getAttribute('aria-pressed'), 'true'); assert.equal(await a.page.locator('.cardio .btn').count(), 0); assert.equal(await a.page.evaluate(() => localStorage['hadid-cardio']), undefined);
+});
+test('guided cardio ended early saves the minutes done, on the day it was started from', async () => {
+  const a = await open({ at: new Date(2026, 11, 29, 14, 33), state: { v: 1, lang: 'en', hint: false } }), go = a.pass; await a.page.locator('.days button').nth(2).click(); assert.equal(await a.page.locator('[data-a=cStart]').count(), 0, 'not for a day to come');
+  await a.page.locator('.days button').nth(0).click(); await a.tap('[data-a=cStart]'); await a.sees('.now', /Get on the treadmill/); assert.doesNotMatch(await a.page.innerText('#view'), /[\u0600-\u06ff]/);
+  await a.tap('[data-a=cEnd]'); assert.match(await a.text('#sheet'), /Nothing to save yet/); await a.page.keyboard.press('Escape'); await a.tap('[data-a=cPause]'); await go(120); await a.tap('[data-a=cSkip]'); await a.sees('.now', /Get on the stair climber/); await a.tap('[data-a=cPause]'); await go(60 * 4 + 5); await a.sees('.now', /Round 3 of 5/);
+  await a.tap('[data-a=cEnd]'); assert.match(await a.text('#sheet'), /6 min will be saved/); await a.page.locator('#sheet .btn', { hasText: 'End and save' }).click(); await a.sees('.cardio', /Stair climber/); assert.deepEqual((await a.S()).logs, { '2026-12-28': { day: 1, ex: {}, cardio: { min: 6, ok: true } } });
+});
+test('guided cardio that ran out while the app was closed asks before saving', async () => {
+  const a = await open({ at: new Date(2026, 11, 30, 18) }); await a.tap('[data-a=cStart]'); await a.tap('[data-a=cPause]'); await a.to(new Date(2026, 11, 30, 20)); await a.page.evaluate(() => { location.hash = '#cardio'; }); await a.sees('.now', /الوقت خلص والتطبيق مسكّر/); assert.equal(await a.S().then((s) => s?.logs?.['2026-12-30']?.cardio), undefined);
+  await a.tap('[data-a=cSave]'); await a.sees('.cardio', /جهاز المشي/); assert.deepEqual((await a.S()).logs['2026-12-30'].cardio, { min: 20, ok: true });
+  await a.page.evaluate(() => { location.hash = '#cardio'; }); await a.sees('.field h1', /./); assert.match(a.page.url(), /#today$/);
+});
+test('guided cardio fits the smallest iPhone without scrolling', async () => {
+  for (const lang of ['ar', 'en']) { const a = await open({ device: 'iPhone SE', state: { v: 1, lang, hint: false } }); await a.tap('[data-a=cStart]'); await a.sees('.now', /4.5/); const h = () => a.page.evaluate(() => [document.documentElement.scrollHeight, innerHeight]); await a.fits('cardio'); let [x, y] = await h(); assert.ok(x <= y, `${lang} waiting: ${x} > ${y}`); await a.tap('[data-a=cSkip]'); await a.tap('[data-a=cPause]'); await a.fits('stairs'); [x, y] = await h(); assert.ok(x <= y, `${lang} stairs: ${x} > ${y}`); }
+});
 test('cardio level can be picked, goes on from there, and leaves old days alone', async () => {
   const a = await open(); await a.tap('.cardio .ck'); await a.tap('[data-a=cHelp]'); assert.match(await a.text('#sheet'), /مراجعة طبيب/); await a.tap('[data-a=cStage][data-i="1"]');
   assert.match(await a.text('.cardio'), /الأسبوع 3–4، 25 دقيقة/);
@@ -187,7 +215,7 @@ test('cardio level can be picked, goes on from there, and leaves old days alone'
   await a.tap('#tabs [data-v=plan]'); await a.sees('#view', /الأربعاء، مشي بارتفاع على جهاز المشي/); assert.equal(await a.page.locator('.ladder mark').count(), 3); assert.match(await a.text('.ladder p'), /5 مرات: دقيقة على سرعة 3، ثم دقيقة على سرعة 1/);
 });
 test('finishing early records the time', async () => {
-  const a = await open({ hash: '#lift/m-bench' }); await doSets(a, 60, [8]); await a.page.clock.runFor(1_800_000);
+  const a = await open({ hash: '#lift/m-bench' }); await doSets(a, 60, [8]); await a.pass(1800);
   await a.page.evaluate(() => { location.hash = '#today'; }); await a.tap('[data-a=finish]'); assert.match(await a.text('#sheet'), /30 دقيقة/);
 });
 test('past days can be filled in, future days are only a preview', async () => {

@@ -3,6 +3,7 @@ import { round, e1rm, workingLoad, suggest, deloadSets, plates, warmup, slope } 
 import { load, save, clean, blank } from './store.js';
 import { make, L, count } from './i18n.js';
 import { stairs, columns, trend, spark } from './charts.js';
+import * as coach from './coach.js';
 
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -190,11 +191,12 @@ function cardioCard(k, future) {
   const row = (x) => `<li><span><b class="num">${L(x.min)} <small>${t('minS')}</small></b><small>${t('c_' + x.as)}</small></span>${x.lv ? cell(x.lv, t('level')) + cell('≈' + stairPace(x.lv), t('pace')) : cell(x.kmh, t('speed')) + cell(x.up + '%', t('incline'))}</li>`;
   const bar = (x, on) => `<i class="${on ? 'on' : ''}" style="flex-grow:${x.min};height:${Math.round(((effort(x) - 1.4) / 7) * 100)}%">${x.lv ? L(x.lv) : ''}</i>`;
   const part = (n, name, min, body) => `<li><h3><b class="num">${L(n)}</b><span>${name}</span><small>${count(S.lang, min, 'minute')}</small></h3>${body}</li>`;
-  const walkTxt = (x) => `<p>${t('cAt', { v: L(x.kmh), u: L(x.up + '%') })}</p>`, stairs = !!st.steps[0].lv;
+  const walkTxt = (x) => `<p>${t('cAt', { v: L(x.kmh), u: L(x.up + '%') })}</p>`, stairs = !!st.steps[0].lv, going = run && !run.saved && run.k === k;
   const how = st.reps > 1 ? t('cRep', { n: `<mark>${count(S.lang, st.reps, 'time')}</mark>` }) : st.steps.length > 1 ? t('cSeq') : t('cSame');
   return `<section class="cardio"><div class="chead"><div><h2>${S.lang === 'ar' ? c.ar : c.en}</h2><p class="mut small">${weeksTxt(stageNo(k))}${sep()}${count(S.lang, minutes(st), 'minute')}</p></div>
       <label><small>${t('minutes')}</small><input class="inp num" data-f="cardio" inputmode="numeric" value="${cardioMin(k)}"${off}></label><div><small aria-hidden="true">${t('done')}</small><button class="ck" data-a="cardio" aria-pressed="${!!g?.ok}" aria-label="${t('cardio')}"${off}>${I.tick}</button></div></div>
     <div class="prof" dir="ltr" aria-hidden="true">${bar(WARM)}${Array.from({ length: st.reps }, () => st.steps.map((x) => bar(x, true)).join('')).join('')}${bar(COOL)}</div>
+    ${future || (g?.ok && !going) ? '' : `<button class="btn${going ? '' : ' line'}" data-a="${going ? 'cOpen' : 'cStart'}">${t(going ? 'cBack' : 'cGo')}</button>`}
     <ol class="steps">${part(1, t('cWarm'), WARM.min, walkTxt(WARM))}
       ${part(2, t(stairs ? 'onStairs' : 'onWalk'), minutes(st) - WARM.min - COOL.min, `${stairs ? `<p>${t('stairHow')}</p>` : ''}<p class="how">${how}</p><ol>${st.steps.map(row).join('')}</ol>`)}
       ${part(3, t('cCool'), COOL.min, walkTxt(COOL))}</ol>
@@ -391,18 +393,18 @@ function viewPlan() {
 /* ---------- frame and routing ---------- */
 const topbar = () => `<div class="bar"><span class="brand">${t('app')}</span><button class="lang" data-a="lang" lang="${S.lang === 'ar' ? 'en' : 'ar'}"><span>${t('other')}</span></button><button class="gear" data-a="settings" aria-label="${t('settings')}">${I.gear}</button></div>`;
 const TABS = ['today', 'progress', 'body', 'plan'];
-const route = () => { const [v, id] = location.hash.slice(1).split('/'); return { v: ['today', 'progress', 'body', 'plan', 'lift', 'stats'].includes(v) ? v : 'today', id: decodeURIComponent(id || '') }; };
+const route = () => { const [v, id] = location.hash.slice(1).split('/'); return { v: ['today', 'progress', 'body', 'plan', 'lift', 'stats', 'cardio'].includes(v) ? v : 'today', id: decodeURIComponent(id || '') }; };
 let shown = '';
 function render(keep) {
   t = make(S.lang);
   document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr'; document.title = t('app');
   const r = route(), main = $('#view'), y = scrollY;
-  const html = { today: viewToday, progress: viewProgress, body: viewBody, plan: viewPlan, lift: () => viewLift(r.id), stats: () => viewProgressLift(r.id) }[r.v]();
+  const html = { today: viewToday, progress: viewProgress, body: viewBody, plan: viewPlan, lift: () => viewLift(r.id), stats: () => viewProgressLift(r.id), cardio: viewCardio }[r.v]();
   if (html == null) { location.replace('#today'); return; }
   const open = keep ? $$('details', main).map((d) => d.open) : null;
   main.innerHTML = html;
   if (open) $$('details', main).forEach((d, i) => { if (open[i] != null) d.open = open[i]; });
-  const solo = r.v === 'lift' || r.v === 'stats', tab = r.v === 'lift' ? 'today' : r.v === 'stats' ? 'progress' : r.v;
+  const solo = ['lift', 'stats', 'cardio'].includes(r.v), tab = r.v === 'lift' || r.v === 'cardio' ? 'today' : r.v === 'stats' ? 'progress' : r.v;
   document.body.classList.toggle('solo', solo);
   $('#tabs').innerHTML = TABS.map((v) => `<button data-a="tab" data-v="${v}"${v === tab ? ' aria-current="page"' : ''}><i>${I[v]}</i>${t(v)}</button>`).join('');
   drawCharts(); if (r.v === 'body') wireRuler();
@@ -494,9 +496,9 @@ const keepRest = () => { try { rest ? localStorage.setItem('hadid-rest', JSON.st
 function startRest([a, b]) { if (!b) return; const n = Date.now(); rest = { from: n, min: n + a * 1e3, end: n + b * 1e3 }; beeped = false; keepRest(); paintRest(); }
 /* Phones allow sound only after a tap, so it is woken by the tap that starts the timer. */
 function sound() { if (!audio) try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* no sound */ } audio?.resume?.().catch(() => {}); }
-function beep() {
+function beep(notes = [880, 880, 1175]) {
   if (!S.sound || !audio) return;
-  try { const t0 = audio.currentTime; [0, 0.22, 0.44].forEach((d, i) => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = i === 2 ? 1175 : 880; g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.18); o.connect(g).connect(audio.destination); o.start(t0 + d); o.stop(t0 + d + 0.2); }); navigator.vibrate?.([120, 80, 120]); } catch { /* sound is a bonus */ }
+  try { const t0 = audio.currentTime; notes.forEach((f, i) => { const d = i * 0.22; const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.18); o.connect(g).connect(audio.destination); o.start(t0 + d); o.stop(t0 + d + 0.2); }); navigator.vibrate?.([120, 80, 120]); } catch { /* sound is a bonus */ }
 }
 function paintRest() {
   const host = $('#rest'), now = Date.now();
@@ -522,12 +524,62 @@ function paintRest() {
   host.querySelector('[data-n="0"]').textContent = over ? t('done') : t('skip');
   $('.bar2 i', host).style.transform = `scaleX(${Math.max(0, Math.min(1, (rest.end - now) / (rest.end - rest.from)))})`;
 }
-setInterval(() => { if (rest) paintRest(); }, 250);
+
+/* ---------- guided cardio ---------- */
+let run = null, warned = -1;
+try { const r = JSON.parse(localStorage.getItem('hadid-cardio')); if (coach.valid(r) && !r.saved) run = r; } catch { /* nothing to resume */ }
+const keepRun = () => { try { run ? localStorage.setItem('hadid-cardio', JSON.stringify(run)) : localStorage.removeItem('hadid-cardio'); } catch { /* storage is off */ } awake(); };
+const runMin = () => Math.round(coach.spent(run, Date.now()) / 6e4);
+function logCardio(k, min, ok) { const l = (S.logs[k] ??= { day: dayFor(k), ex: {}, ...(inDeload(k) ? { deload: true } : {}) }); l.cardio = { min, ok }; S.start ??= monday(k); commit(); }
+/* Logs the minutes really done, on the day the session was started from. */
+function bank() { const m = runMin(); if (m) logCardio(run.k, m, true); }
+function leaveRun() { ui.date = run?.k ?? ui.date; ui.week = monday(ui.date); run = null; keepRun(); go('#today'); }
+function viewCardio() {
+  if (!run) return null;
+  const now = Date.now(), x = run.segs[run.i], y = run.segs[run.i + 1], at = coach.round(run), stairs = coach.machine(x) === 'stairs';
+  const top = (name) => `<div class="xtop"><button class="flip" data-a="${run.saved ? 'cLeave' : 'back'}" aria-label="${t('back')}">${I.prev}</button><span>${name}</span><i></i></div>`;
+  if (run.over != null) {
+    const n = count(S.lang, runMin(), 'minute');
+    return `<div class="coach hot">${top('')}<section class="now"><h1>${t('cFin')}</h1><p>${run.saved ? t('cFinT', { n }) : t('cFinQ')}</p></section>
+      <div class="ctl">${run.saved ? `<button class="btn" data-a="cLeave">${t('done')}</button>` : `<button class="btn" data-a="cSave">${t('cFinYes', { n })}</button><button class="btn line" data-a="cLeave">${t('cFinNo')}</button>`}</div></div>`;
+  }
+  const val = (v, l) => `<span><b class="num">${L(v)}</b><small>${l}</small></span>`;
+  const what = run.wait ? t(stairs ? 'cToStairs' : 'cToWalk') : t('c_' + x.as), then = !y ? t('cLast') : t('cNext', { s: coach.machine(x) === coach.machine(y) ? stepTxt(y) : t(coach.machine(y) === 'stairs' ? 'onStairs' : 'onWalk') });
+  const sub = run.wait ? t('cSetTo') : run.end == null ? t('cPaused') : at ? t('cRound', { a: L(at), b: L(run.reps) }) : '';
+  return `<div class="coach${!run.wait && (x.as === 'h' || x.as === 's') ? ' hot' : ''}${run.end == null ? ' still' : ''}">${top(t(stairs ? 'onStairs' : 'onWalk'))}
+    <section class="now" aria-live="polite"><h1>${what}</h1><p>${sub}</p><div class="vals${stairs ? ' one' : ''}">${stairs ? val(x.lv, t('level')) : val(x.kmh, t('speed')) + val(x.up + '%', t('incline'))}</div></section>
+    <div class="clock"><b class="num" id="ctm" role="timer">${L(clock(Math.ceil(coach.left(run, now) / 1e3)))}</b><p id="cnext">${then}</p></div>
+    <div class="track" dir="ltr" aria-hidden="true">${run.segs.map((s, i) => `<i class="${i < run.i ? 'was' : i === run.i ? 'is' : ''}" style="flex-grow:${s.min};height:${Math.round(((effort(s) - 1.4) / 7) * 100)}%"></i>`).join('')}</div>
+    <div class="ctl"><p class="small">${run.wait && !run.i && S.sound ? t('cSound') : `<span id="call">${t('cLeft', { n: L(clock(Math.ceil(coach.leftAll(run, now) / 1e3))) })}</span>`}</p>
+      <button class="btn" data-a="cPause">${t(run.wait ? 'cReady' : run.end == null ? 'cResume' : 'cPause')}</button>
+      <div class="two"><button class="btn line" data-a="cSkip">${t('cSkip')}</button><button class="btn line" data-a="cEnd">${t('cEnd')}</button></div></div></div>`;
+}
+function tickRun() {
+  const now = Date.now(), was = run.segs[run.i], at = coach.advance(run, now), here = route().v === 'cardio';
+  if (at != null) {
+    const x = run.segs[run.i], over = run.over != null;
+    /* Seen to its end, it is saved. Ended while the app was closed, it asks first. */
+    if (over && now - at < 12e4) { bank(); run.saved = true; }
+    keepRun();
+    if (now - at < 3e3) beep(over || run.wait || effort(x) > effort(was) ? undefined : [1175, 880]);
+    if (here) render(true);
+    else { toast(over ? t('cFin') : run.wait ? t(coach.machine(x) === 'stairs' ? 'cToStairs' : 'cToWalk') : stepTxt(x), { hot: true }); if (over) { if (run.saved) { run = null; keepRun(); } if (route().v === 'today') render(true); } }
+    return;
+  }
+  const l = coach.left(run, now);
+  if (run.end != null && l < 5e3 && warned !== run.end) { warned = run.end; if (l > 3e3) beep([660]); }
+  if (!here || run.over != null) return;
+  const tm = $('#ctm'), all = $('#call');
+  if (tm) tm.textContent = L(clock(Math.ceil(l / 1e3)));
+  if (all) all.textContent = t('cLeft', { n: L(clock(Math.ceil(coach.leftAll(run, now) / 1e3))) });
+  $('.coach')?.classList.toggle('soon', run.end != null && l <= 1e4);
+}
+setInterval(() => { if (rest) paintRest(); if (run?.end != null) tickRun(); }, 250);
 
 /* Screen stays on while a workout is open. */
 let lock = null;
 async function awake() {
-  const want = S.awake && document.visibilityState === 'visible' && (route().v === 'lift' || !!rest);
+  const want = S.awake && document.visibilityState === 'visible' && (route().v === 'lift' || !!rest || run?.end != null);
   try { if (want && !lock) { lock = await navigator.wakeLock?.request('screen') ?? null; lock?.addEventListener('release', () => { lock = null; }); } else if (!want && lock) { await lock.release(); lock = null; } } catch { lock = null; }
 }
 
@@ -563,7 +615,7 @@ const act = {
   hint: () => { S.hint = false; commit(); render(true); },
   toggle: (d, b) => { S[d.k] = !S[d.k]; b.setAttribute('aria-checked', S[d.k]); commit(); awake(); },
   opt: (d) => { S[d.k] = d.v; ui.bodyVal = null; commit(); render(true); settings(); },
-  erase: () => ask(t('sErase'), t('sEraseQ'), t('sEraseYes'), () => undoable(t('sErased'), () => { S = { ...blank(), lang: S.lang, unit: S.unit, hint: false }; ui.pick = {}; ui.bodyVal = null; }), true),
+  erase: () => ask(t('sErase'), t('sEraseQ'), t('sEraseYes'), () => undoable(t('sErased'), () => { S = { ...blank(), lang: S.lang, unit: S.unit, hint: false }; ui.pick = {}; ui.bodyVal = null; run = null; keepRun(); }), true),
   week: (d) => { ui.week = plus(ui.week, +d.n); ui.date = ui.week === monday(today()) ? today() : ui.week; render(true); },
   day: (d) => { ui.date = d.k; render(true); },
   change: () => {
@@ -603,7 +655,14 @@ const act = {
   dropSet: () => { const e = lift(), g = entry(e, ui.date); if (g.sets.length > 1) { g.sets.pop(); commit(); render(true); } },
   neg: (d) => { const g = entry(lift(), ui.date); g.neg = d.v === '1'; g.sets.forEach((s) => { if (s.w) s.w = (g.neg ? -1 : 1) * Math.abs(s.w); }); if (!g.neg) delete g.neg; commit(); render(true); },
   rir: (d) => { const g = entry(lift(), ui.date); g.rir = g.rir === +d.v ? undefined : +d.v; commit(); render(true); },
-  cardio: () => { const k = ui.date, l = (S.logs[k] ??= { day: dayFor(k), ex: {}, ...(inDeload(k) ? { deload: true } : {}) }); l.cardio = { min: cardioMin(k), ok: !l.cardio?.ok }; S.start ??= monday(k); commit(); render(true); },
+  cardio: () => { const k = ui.date, ok = !S.logs[k]?.cardio?.ok; if (ok && run?.k === k) { run = null; keepRun(); } logCardio(k, cardioMin(k), ok); render(true); },
+  cStart: () => { sound(); if (run && !run.saved && run.k !== ui.date) bank(); rest = null; keepRest(); run = coach.begin(ui.date, cardioFor(ui.date), WARM, COOL); keepRun(); go('#cardio'); },
+  cOpen: () => { sound(); go('#cardio'); },
+  cPause: () => { sound(); const n = Date.now(); run.end == null ? coach.resume(run, n) : coach.pause(run, n); keepRun(); render(true); },
+  cSkip: () => { sound(); coach.next(run, Date.now()); if (run.over != null) { bank(); run.saved = true; } keepRun(); render(true); },
+  cEnd: () => { const m = runMin(); ask(t('cEnd'), m ? t('cEndQ', { n: count(S.lang, m, 'minute') }) : t('cEndNone'), t(m ? 'cEndYes' : 'cEnd'), () => { if (run && !run.saved) bank(); leaveRun(); }); },
+  cSave: () => { bank(); leaveRun(); },
+  cLeave: () => leaveRun(),
   cHelp: () => { const k = ui.date, d = dayFor(k), now = stageNo(k); openSheet(t('cHard'), `${tips()}<h2 class="h2" style="margin-top:26px">${t('cPick')}</h2><p class="mut small">${t('cPickNote')}</p><div class="opts">${CARDIO[d].map((st, i) => `<button data-a="cStage" data-i="${i}"><b>${i === now ? `<mark>${weeksTxt(i)}</mark>` : weeksTxt(i)}</b><span class="mut small">${stageTxt(st)}</span></button>`).join('')}</div>`); },
   cStage: (d) => { const i = +d.i; S.start ??= monday(today()); S.cardioFrom = { k: monday(today()), w: WEEKS[i][0] }; commit(); closeSheet(); render(true); toast(t('cSet', { a: L(WEEKS[i][0]), b: L(WEEKS[i][1]) })); },
   finish: () => { const l = S.logs[ui.date]; if (live(ui.date)) l.end = Date.now(); rest = null; keepRest(); commit(); render(true); summary(); },
@@ -696,7 +755,7 @@ try {
   const p = JSON.parse(localStorage.getItem('hadid-at')), updated = location.search.includes('v=');
   if (updated) history.replaceState(null, '', location.pathname + location.hash);
   /* iOS drops apps from memory, and an update reloads the page: come back to the screen and the day that were open. */
-  if (p && Date.now() - p.t < 30 * 6e4 && /^\d{4}-\d\d-\d\d$/.test(p.d) && (updated || (/^#lift\//.test(p.h) && (!location.hash || location.hash === p.h)))) {
+  if (p && Date.now() - p.t < 30 * 6e4 && /^\d{4}-\d\d-\d\d$/.test(p.d) && (updated || (/^#(lift\/|cardio$)/.test(p.h) && (!location.hash || location.hash === p.h)))) {
     if (p.h) history.replaceState(null, '', p.h);
     ui.date = p.d; ui.week = monday(p.d);
   }
@@ -708,7 +767,7 @@ if ('serviceWorker' in navigator) {
   const sw = navigator.serviceWorker, first = !sw.controller;
   let reg, asked = Date.now(), fresh = false;
   /* A new version shows itself: at once, or after the number being typed or the open sheet is done with. */
-  const swap = () => { if (fresh && !document.activeElement?.matches?.('input, textarea') && !$('#sheet').open) location.replace(`./?v=${Date.now()}${location.hash}`); };
+  const swap = () => { if (fresh && !run && !document.activeElement?.matches?.('input, textarea') && !$('#sheet').open) location.replace(`./?v=${Date.now()}${location.hash}`); };
   sw.addEventListener('controllerchange', () => { if (!first) { fresh = true; swap(); } });
   addEventListener('hashchange', swap);
   /* The phone can keep the app open for days, so look for a new version on coming back too. */

@@ -1,9 +1,9 @@
 /* Puts the whole app on the phone at first open. After that it never needs the network.
    Change VERSION with every release: the phone fetches the new files and drops the old ones. */
-const VERSION = 'hadid-5';
+const VERSION = 'hadid-6';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/app.js', 'js/charts.js', 'js/engine.js', 'js/i18n.js', 'js/program.js', 'js/store.js',
+  'js/app.js', 'js/charts.js', 'js/coach.js', 'js/engine.js', 'js/i18n.js', 'js/program.js', 'js/store.js',
   'fonts/archivo.woff2', 'fonts/alexandria-arabic.woff2',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];

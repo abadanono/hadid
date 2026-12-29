@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { suggest, loadUp, loadDown, workingLoad, plates, deloadSets, e1rm, slope, warmup } from '../js/engine.js';
-import { PLAN, MUSCLES, CUES, CARDIO, WEEKS, TIPS, minutes } from '../js/program.js';
+import * as coach from '../js/coach.js';
+import { PLAN, MUSCLES, CUES, CARDIO, WEEKS, TIPS, WARM, COOL, minutes } from '../js/program.js';
 import { clean, blank } from '../js/store.js';
 import { words, has, make, count } from '../js/i18n.js';
 
@@ -70,6 +71,18 @@ test('cardio: three days on the two machines at hand, building up over eight wee
   for (const [d, c] of Object.entries(CARDIO)) { assert.equal(c.length, WEEKS.length); for (const x of c.flatMap((s) => s.steps)) assert.ok(d === '1' ? x.lv >= 1 && x.lv <= 4 : x.kmh >= 5 && x.kmh <= 6 && x.up >= 2 && x.up <= 8); }
   assert.equal(TIPS.en.length, TIPS.ar.length);
   const c = clean({ cardioFrom: { k: '2026-12-28', w: 3 } }); assert.deepEqual(c.cardioFrom, { k: '2026-12-28', w: 3 }); assert.equal(clean({ cardioFrom: { k: 'x', w: 99 } }).cardioFrom, null);
+});
+test('guided cardio: waits at each machine, counts only what was done, and catches up after a locked phone', () => {
+  const M = 6e4, on = (d, i = 0) => coach.begin('2026-12-28', CARDIO[d][i], WARM, COOL);
+  for (const [d, c] of Object.entries(CARDIO)) c.forEach((st, i) => assert.equal(coach.leftAll(on(d, i), 0), minutes(st) * M));
+  const r = on(1); assert.equal(r.segs.length, 12); assert.equal(coach.advance(r, 9e9), null, 'nothing runs before Ready');
+  coach.resume(r, 0); assert.equal(coach.left(r, 2 * M), 3 * M); assert.equal(coach.advance(r, 60 * M), 5 * M); assert.deepEqual([r.i, r.wait, r.end, r.left], [1, true, null, M], 'the stairs do not start by themselves');
+  coach.resume(r, 60 * M); assert.equal(coach.advance(r, 63.5 * M), 63 * M); assert.deepEqual([r.i, coach.round(r), r.segs[r.i].lv, coach.left(r, 63.5 * M)], [4, 2, 1, M / 2]);
+  coach.pause(r, 63.5 * M); assert.equal(coach.advance(r, 500 * M), null); assert.equal(coach.spent(r, 500 * M), 8.5 * M); coach.resume(r, 500 * M); assert.equal(coach.left(r, 500 * M), M / 2);
+  coach.next(r, 500.25 * M); assert.equal(coach.spent(r, 500.25 * M), 8.75 * M, 'a skipped step counts only for the time it ran'); assert.equal(r.end, 501.25 * M);
+  coach.advance(r, 999 * M); assert.equal(r.segs[r.i].as, 'c'); assert.equal(r.wait, true); coach.resume(r, 999 * M); coach.advance(r, 2000 * M); assert.equal(r.over, 1004 * M); assert.equal(coach.spent(r, 3000 * M), 19.75 * M); assert.equal(coach.leftAll(r, 3000 * M), 0);
+  const w = on(3, 2); coach.resume(w, 0); coach.advance(w, 99 * M); assert.equal(w.over, 28 * M, 'one machine, no waiting'); assert.equal(coach.spent(w, 99 * M), 28 * M);
+  assert.ok(coach.valid(JSON.parse(JSON.stringify(on(1))))); for (const bad of [null, {}, { ...on(1), i: 99 }, { ...on(1), segs: [1, 2, 3] }, { ...on(1), left: 'x' }]) assert.equal(coach.valid(bad), false);
 });
 test('a damaged or hostile backup is cleaned, a good one survives', () => {
   assert.deepEqual(clean(null), blank());
