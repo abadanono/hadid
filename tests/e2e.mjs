@@ -138,6 +138,21 @@ test('whole workout: plates fill, summary shows, day is marked', async () => {
   await a.tap('.field .btn');
   const s = await a.text('#sheet'); assert.match(s, /الجولات 15/); assert.match(s, /42.5 كجم/);
 });
+test('cardio shows today’s machine, steps, speed and incline, and moves on by the week', async () => {
+  const a = await open();
+  assert.match(await a.text('.cardio'), /الدرج المتحرك الأسبوع 1–2، 20 دقيقة/); assert.match(await a.text('.cardio .main'), /5 مرات 1 د قوي 3 المستوى 1 د خفيف 1 المستوى/); assert.match(await a.text('.cardio .edge'), /5 د إحماء على جهاز المشي 4.5 السرعة كم\/س 0% الارتفاع/);
+  await a.tap('.cardio .ck'); assert.deepEqual((await a.S()).logs['2026-12-28'].cardio, { min: 20, ok: true });
+  await a.page.locator('.days button').nth(2).click(); assert.match(await a.text('.cardio .main'), /10 د ثابت 5 السرعة كم\/س 4% الارتفاع/);
+  await a.page.locator('.days button').nth(4).click(); assert.match(await a.text('.cardio'), /مشي خفيف على جهاز المشي/); assert.match(await a.text('.cardio .main'), /2% الارتفاع/);
+  await a.to(new Date(2027, 0, 27, 18)); assert.match(await a.text('.cardio'), /الأسبوع 5–6، 28 دقيقة/); assert.match(await a.text('.cardio .main'), /6 مرات 1 د قوي 6 السرعة كم\/س 6% الارتفاع 2 د خفيف 5/); assert.equal(await a.page.locator('.prof i').count(), 14);
+  await a.to(new Date(2027, 5, 2, 18)); assert.match(await a.text('.cardio'), /الأسبوع 7–8، 31 دقيقة/);
+});
+test('cardio level can be picked, goes on from there, and leaves old days alone', async () => {
+  const a = await open(); await a.tap('.cardio .ck'); await a.tap('[data-a=cHelp]'); assert.match(await a.text('#sheet'), /مراجعة طبيب/); await a.tap('[data-a=cStage][data-i="1"]');
+  assert.match(await a.text('.cardio'), /الأسبوع 3–4، 25 دقيقة/);
+  await a.to(new Date(2027, 0, 11, 18)); assert.match(await a.text('.cardio'), /الأسبوع 5–6/); await a.tap('[data-a=cHelp]'); await a.tap('[data-a=cStage][data-i="0"]'); assert.match(await a.text('.cardio'), /الأسبوع 1–2/);
+  await a.tap('#tabs [data-v=plan]'); await a.sees('#view', /الأربعاء، مشي بارتفاع على جهاز المشي/); assert.equal(await a.page.locator('.ladder mark').count(), 3); assert.match(await a.text('.ladder p'), /5 مرات: دقيقة مستوى 3، ثم دقيقة مستوى 1/);
+});
 test('finishing early records the time', async () => {
   const a = await open({ hash: '#lift/m-bench' }); await doSets(a, 60, [8]); await a.page.clock.runFor(1_800_000);
   await a.page.evaluate(() => { location.hash = '#today'; }); await a.tap('[data-a=finish]'); assert.match(await a.text('#sheet'), /30 دقيقة/);

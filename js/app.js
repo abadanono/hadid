@@ -1,4 +1,4 @@
-import { PLAN, MUSCLES, CUES, CARDIO, RULES } from './program.js';
+import { PLAN, MUSCLES, CUES, CARDIO, WEEKS, WARM, COOL, TIPS, RULES, minutes } from './program.js';
 import { round, e1rm, workingLoad, suggest, deloadSets, plates, warmup, slope } from './engine.js';
 import { load, save, clean, blank } from './store.js';
 import { make, L, count } from './i18n.js';
@@ -112,8 +112,14 @@ function entry(e, k) {
 }
 /* The workout going on now, also when it runs past midnight. */
 const live = (k) => k === today() || (S.logs[k]?.start > 0 && !S.logs[k].end && Date.now() - S.logs[k].start < 4 * 36e5);
-const weekNo = (k) => (S.start ? Math.max(1, Math.floor((dayNo(monday(k)) - dayNo(monday(S.start))) / 7) + 1) : 1);
-const cardioFor = (k) => { const w = weekNo(k); return CARDIO.find((c) => w <= c[1]) ?? CARDIO.at(-1); };
+/* Cardio week: counted from the program's start, or from the weeks picked by hand. The last stage stays on. */
+const weekNo = (k) => { const c = S.cardioFrom, by = c && monday(k) >= c.k ? c : { k: S.start ?? k, w: 1 }; return Math.max(1, Math.floor((dayNo(monday(k)) - dayNo(monday(by.k))) / 7) + by.w); };
+const stageNo = (k) => { const i = WEEKS.findIndex((w) => weekNo(k) <= w[1]); return i < 0 ? WEEKS.length - 1 : i; };
+const cardioFor = (k) => CARDIO[dayFor(k)][stageNo(k)];
+const cardioMin = (k) => S.logs[k]?.cardio?.min ?? (CARDIO[dayFor(k)] ? minutes(cardioFor(k)) : 20);
+const weeksTxt = (i) => t('weeks', { a: L(WEEKS[i][0]), b: L(WEEKS[i][1]) });
+const stepTxt = (x) => { const m = count(S.lang, x.min, 'minute'); return x.lv ? t('tClimb', { m, l: L(x.lv) }) : t('tWalk', { m, v: L(x.kmh), u: L(x.up + '%') }); };
+const stageTxt = (st) => (st.reps > 1 ? count(S.lang, st.reps, 'time') + ': ' : '') + st.steps.map(stepTxt).join(t('then'));
 const exDone = (e, k) => okSets(S.logs[k]?.ex[e.id]).length >= setGoal(e, k);
 /* Lifts for a date: the plan, plus removed ones that were logged that day. */
 const dayEx = (k) => { const d = dayFor(k); return d ? planOf(d).filter((e) => !e.off || okSets(S.logs[k]?.ex[e.id]).length).map((e) => ({ ...e, day: d })) : []; };
@@ -169,14 +175,26 @@ function viewToday() {
   if (inDeload(k)) h += `<div class="tip" style="margin-top:14px"><b>${t('deload')}</b> ${t('deloadUntil', { d: dShort(plus(S.deload, 6)) })}</div>`;
   h += `<ul class="lifts">${ex.map((e) => liftRow(e, k, future)).join('')}</ul>`;
   if (P.cardio) {
-    const c = cardioFor(k), g = l?.cardio;
-    h += `<div class="cardio"><div class="li" style="padding:0;min-height:0;display:block"><span class="nm">${S.lang === 'ar' ? P.cardio.ar : P.cardio.en}</span><span class="sub">${range(c[2], c[3])} ${t('min')}. ${S.lang === 'ar' ? c[5] : c[4]}</span></div>
-      <input class="inp num" style="width:64px;text-align:center" data-f="cardio" inputmode="numeric" value="${g?.min ?? c[2]}" aria-label="${t('minutes')}"${future ? ' disabled' : ''}>
-      <button class="ck" data-a="cardio" aria-pressed="${!!g?.ok}" aria-label="${t('cardio')}"${future ? ' disabled' : ''}>${I.tick}</button></div>`;
+    h += cardioCard(k, future);
   }
   h += `<div class="acts">${any && !future && !l.end && open ? `<button class="btn line" data-a="finish">${t('finish')}</button>` : ''}<button class="txt" data-a="change">${t('change')}</button></div>`;
   return h;
 }
+/* Effort of a step, for the height of its bar: walking by speed and incline, stairs by level. */
+const effort = (x) => (x.lv ? 4.4 + x.lv : (((x.kmh * 1000) / 60) * (0.1 + 0.018 * x.up)) / 3.5 + 1);
+function cardioCard(k, future) {
+  const d = dayFor(k), st = cardioFor(k), g = S.logs[k]?.cardio, c = PLAN[d].cardio, off = future ? ' disabled' : '';
+  const cell = (v, l) => `<span><b class="num">${L(v)}</b><small>${l}</small></span>`;
+  const row = (x, name) => `<li><span><b class="num">${L(x.min)} <small>${t('minS')}</small></b><small>${name}</small></span>${x.lv ? cell(x.lv, t('level')) : cell(x.kmh, t('speed')) + cell(x.up + '%', t('incline'))}</li>`;
+  const bar = (x, on) => `<i class="${on ? 'on' : ''}" style="flex-grow:${x.min};height:${Math.round(((effort(x) - 1.4) / 7) * 100)}%"></i>`;
+  const main = st.steps.map((x) => row(x, t('c_' + x.as))).join('');
+  return `<section class="cardio"><div class="chead"><div><h2>${S.lang === 'ar' ? c.ar : c.en}</h2><p class="mut small">${weeksTxt(stageNo(k))}${sep()}${count(S.lang, minutes(st), 'minute')}</p></div>
+      <input class="inp num" data-f="cardio" inputmode="numeric" value="${cardioMin(k)}" aria-label="${t('minutes')}"${off}><button class="ck" data-a="cardio" aria-pressed="${!!g?.ok}" aria-label="${t('cardio')}"${off}>${I.tick}</button></div>
+    <div class="prof" dir="ltr" aria-hidden="true">${bar(WARM)}${Array.from({ length: st.reps }, () => st.steps.map((x) => bar(x, true)).join('')).join('')}${bar(COOL)}</div>
+    <ol class="steps"><li class="edge"><ol>${row(WARM, t('cWarm'))}</ol></li><li class="main">${st.reps > 1 ? `<mark>${count(S.lang, st.reps, 'time')}</mark>` : ''}<ol>${main}</ol></li><li class="edge"><ol>${row(COOL, t('cCool'))}</ol></li></ol>
+    <button class="txt" data-a="cHelp">${t('cHard')}</button></section>`;
+}
+const tips = () => `<dl class="txts">${TIPS[S.lang].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
 function liftRow(e, k, future) {
   const g = S.logs[k]?.ex[e.id], ok = okSets(g), a = aim(e, k), n = setGoal(e, k);
   let rt, sub = t('goal', { s: L(n), r: range(e.lo, e.hi) }), cls = '';
@@ -355,7 +373,7 @@ function viewPlan() {
   <div style="border-top:1px solid var(--line)">${[1, 2, 3, 4, 5, 6].map((d) => { const ex = planOf(d), on = ex.filter((e) => !e.off);
     return `<details class="pday" data-d="${d}"${ui.openDay === d ? ' open' : ''}><summary><span><small>${dn(d)}</small>${esc(dayName(d))}</span>${I.down}</summary><ul>${on.map((e) => `<li><button data-a="edit" data-id="${e.id}"><b>${esc(nameOf(e))}</b><span class="mut small">${[t('goal', { s: L(e.sets), r: range(e.lo, e.hi) }), L('RIR ' + (e.rir[0] === e.rir[1] ? e.rir[0] : e.rir.join('–'))), secs(e.rest)].join(sep())}</span></button></li>`).join('')}</ul>
       <div class="foot"><button class="txt" data-a="addEx" data-d="${d}">${t('plAdd')}</button>${ex.filter((e) => e.off).map((e) => `<p class="small mut">${t('plRemoved')}: ${esc(nameOf(e))} <button class="txt" data-a="restore" data-id="${e.id}">${t('plRestore')}</button></p>`).join('')}</div></details>`; }).join('')}</div>
-  <section class="sec"><h2>${t('plCardio')}</h2><ul class="ladder">${CARDIO.map((c, i) => { const on = S.start && (cardioFor(today()) === c); return `<li><b>${on ? `<mark>${t('weeks', { a: L(c[0]), b: L(c[1]) })}</mark>` : t('weeks', { a: L(c[0]), b: L(c[1]) })}</b><b>${range(c[2], c[3])} ${t('min')}</b><p>${S.lang === 'ar' ? c[5] : c[4]}</p></li>`; }).join('')}</ul>${S.start ? `<p class="mut small" style="margin-top:8px">${t('plNow')}: ${t('weekN', { n: L(now) })}</p>` : ''}</section>
+  <section class="sec"><h2>${t('plCardio')}</h2><p class="mut">${t('cEach', { a: stepTxt(WARM), b: stepTxt(COOL) })}${S.start ? ` ${t('plNow')}: ${t('weekN', { n: L(now) })}.` : ''}</p>${Object.keys(CARDIO).map((d) => `<h3>${dn(d)}${sep()}${S.lang === 'ar' ? PLAN[d].cardio.ar : PLAN[d].cardio.en}</h3><ul class="ladder">${CARDIO[d].map((st, i) => `<li><b>${S.start && stageNo(today()) === i ? `<mark>${weeksTxt(i)}</mark>` : weeksTxt(i)}</b><b>${count(S.lang, minutes(st), 'minute')}</b><p>${stageTxt(st)}</p></li>`).join('')}</ul>`).join('')}<div style="height:10px"></div>${tips()}</section>
   <section class="sec"><h2>${t('deload')}</h2><p class="mut">${t('deloadText')}</p>${inDeload(today()) ? `<p style="margin-bottom:10px"><mark>${t('deloadUntil', { d: dShort(plus(S.deload, 6)) })}</mark></p><button class="btn line" data-a="deload" data-v="0">${t('deloadOff')}</button>` : `<button class="btn line" data-a="deload" data-v="1">${t('deloadOn')}</button>`}</section>
   <section class="sec"><h2>${t('plRules')}</h2><dl class="txts">${RULES[S.lang].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></section>
   <section class="sec"><h2>${t('plCues')}</h2><dl class="txts">${Object.values(CUES).map((c) => `<dt>${c[S.lang][0]}</dt><dd>${c[S.lang][1]}</dd>`).join('')}</dl></section>
@@ -430,7 +448,7 @@ function settings() {
     <div style="margin-top:12px">${sw('sound', 'sSound')}${sw('awake', 'sAwake')}</div>
     <div class="f" style="margin-top:22px"><span class="lab">${t('sBackup')}</span><p class="mut small">${t('sBackupNote')} ${t('sLast', { d: S.backup ? dShort(S.backup) : t('never') })}</p><div class="two"><button class="btn" data-a="export">${t('sExport')}</button><button class="btn line" data-a="import">${t('sImport')}</button></div></div>
     <p class="small" id="off" style="margin-top:22px"></p><button class="txt" data-a="erase" style="color:var(--red)">${t('sErase')}</button>`, async (s) => {
-    $('#sstart', s).onchange = (e) => { if (e.target.value) { S.start = e.target.value; commit(); render(true); } };
+    $('#sstart', s).onchange = (e) => { if (e.target.value) { S.start = e.target.value; S.cardioFrom = null; commit(); render(true); } };
     const ok = !!navigator.serviceWorker?.controller && (await caches.keys().catch(() => [])).some((k) => k.startsWith('hadid-'));
     const o = $('#off', s); if (o) { o.textContent = ok ? t('offYes') : t('offNo'); o.className = 'small' + (ok ? '' : ' mut'); }
   });
@@ -565,7 +583,9 @@ const act = {
   dropSet: () => { const e = lift(), g = entry(e, ui.date); if (g.sets.length > 1) { g.sets.pop(); commit(); render(true); } },
   neg: (d) => { const g = entry(lift(), ui.date); g.neg = d.v === '1'; g.sets.forEach((s) => { if (s.w) s.w = (g.neg ? -1 : 1) * Math.abs(s.w); }); if (!g.neg) delete g.neg; commit(); render(true); },
   rir: (d) => { const g = entry(lift(), ui.date); g.rir = g.rir === +d.v ? undefined : +d.v; commit(); render(true); },
-  cardio: () => { const k = ui.date, l = (S.logs[k] ??= { day: dayFor(k), ex: {}, ...(inDeload(k) ? { deload: true } : {}) }); l.cardio = { min: l.cardio?.min ?? cardioFor(k)[2], ok: !l.cardio?.ok }; S.start ??= monday(k); commit(); render(true); },
+  cardio: () => { const k = ui.date, l = (S.logs[k] ??= { day: dayFor(k), ex: {}, ...(inDeload(k) ? { deload: true } : {}) }); l.cardio = { min: cardioMin(k), ok: !l.cardio?.ok }; S.start ??= monday(k); commit(); render(true); },
+  cHelp: () => { const k = ui.date, d = dayFor(k), now = stageNo(k); openSheet(t('cHard'), `${tips()}<h2 class="h2" style="margin-top:26px">${t('cPick')}</h2><p class="mut small">${t('cPickNote')}</p><div class="opts">${CARDIO[d].map((st, i) => `<button data-a="cStage" data-i="${i}"><b>${i === now ? `<mark>${weeksTxt(i)}</mark>` : weeksTxt(i)}</b><span class="mut small">${stageTxt(st)}</span></button>`).join('')}</div>`); },
+  cStage: (d) => { const i = +d.i; S.start ??= monday(today()); S.cardioFrom = { k: monday(today()), w: WEEKS[i][0] }; commit(); closeSheet(); render(true); toast(t('cSet', { a: L(WEEKS[i][0]), b: L(WEEKS[i][1]) })); },
   finish: () => { const l = S.logs[ui.date]; if (live(ui.date)) l.end = Date.now(); rest = null; keepRest(); commit(); render(true); summary(); },
   bsave: () => {
     const inp = $('[data-f=bval]'), v = parse(inp.value), k = ui.bodyDate || today();
@@ -615,7 +635,7 @@ document.addEventListener('change', (ev) => {
     const row = i.closest('[data-j]'); $('.ck', row).setAttribute('aria-pressed', s.ok);
     setTimeout(() => paintSets(e));
   } else if (f === 'note') { const g = entry(lift(), ui.date); g.note = i.value.trim().slice(0, 500); commit(); }
-  else if (f === 'cardio') { const k = ui.date, v = parse(i.value), l = (S.logs[k] ??= { day: dayFor(k), ex: {} }); l.cardio = { min: Math.min(600, Math.max(0, Math.round(v ?? cardioFor(k)[2]))), ok: !!l.cardio?.ok }; i.value = l.cardio.min; commit(); }
+  else if (f === 'cardio') { const k = ui.date, v = parse(i.value), l = (S.logs[k] ??= { day: dayFor(k), ex: {} }); l.cardio = { min: Math.min(600, Math.max(0, Math.round(v ?? minutes(cardioFor(k))))), ok: !!l.cardio?.ok }; i.value = l.cardio.min; commit(); }
   else if (f === 'bdate') { if (i.value && i.value <= today()) { ui.bodyDate = i.value === today() ? '' : i.value; ui.bodyVal = null; render(true); } }
 });
 document.addEventListener('toggle', (ev) => { if (ev.target.classList?.contains('pday')) ui.openDay = ev.target.open ? +ev.target.dataset.d : ui.openDay === +ev.target.dataset.d ? null : ui.openDay; }, true);

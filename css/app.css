@@ -104,7 +104,22 @@ main { padding-bottom: calc(var(--tabs) + 32px); }
 .ck { width: 46px; height: 46px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--ink); display: grid; place-items: center; color: transparent; flex: none; }
 .ck[aria-pressed=true], .ck.on { background: var(--ink); color: var(--pop); }
 .li .ck { width: 34px; height: 34px; justify-self: end; }
-.cardio { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 14px var(--pad); border-bottom: 1px solid var(--line); }
+/* Cardio: the session drawn like a treadmill display, then each step with its numbers */
+.cardio { padding: 22px var(--pad) 8px; border-bottom: 1px solid var(--line); }
+.chead { display: grid; grid-template-columns: 1fr 64px auto; gap: 10px; align-items: center; }
+.chead h2 { font-size: 19px; font-weight: 800; line-height: 1.3; }
+[lang=ar] .chead h2 { line-height: 1.5; font-size: 18px; }
+.chead .inp { text-align: center; padding: 10px 4px; }
+.prof { display: flex; align-items: flex-end; gap: 2px; height: 66px; margin-top: 14px; border-bottom: 2px solid var(--ink); }
+.prof i { flex: 1 1 0; background: var(--bar); }
+.prof .on { background: var(--pop); border-top: 3px solid var(--ink); }
+.steps ol li { display: grid; grid-template-columns: 1.35fr 1fr .8fr; gap: 8px; padding: 9px 0; align-items: start; }
+.steps span > .num { display: block; font-size: 23px; line-height: 1.2; }
+.steps small { display: block; font-size: 13px; line-height: 1.35; color: var(--mut); font-weight: 400; font-stretch: 100%; }
+.steps .num small { display: inline; font-size: 14px; }
+.steps .edge .num { font-size: 17px; font-weight: 600; font-stretch: 100%; line-height: 1.4; }
+.steps .main { border-block: 1px solid var(--line); padding: 8px 0; }
+.steps mark { font-weight: 700; font-size: 15px; }
 .acts { padding: 18px var(--pad) 0; display: grid; gap: 8px; }
 .acts .txt { justify-self: center; text-align: center; }
 .tip { margin: 0 var(--pad) 12px; padding: 12px 14px; background: var(--wash); border-radius: 8px; font-size: 15px; }
@@ -242,6 +257,7 @@ details[open] > summary > svg { transform: rotate(180deg); }
 .pday li b { font-weight: 600; font-size: 16px; line-height: 1.35; display: block; }
 .pday .foot { padding: 6px var(--pad) 12px; border-top: 1px solid var(--line); }
 .ladder li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.sec h3 { font-size: 17px; font-weight: 700; margin-top: 22px; line-height: 1.4; }
 .ladder p { grid-column: 1 / -1; font-size: 15px; color: var(--mut); }
 .txts dt { font-weight: 700; margin-top: 12px; }
 .txts dd { color: var(--mut); font-size: 15px; line-height: 1.55; }

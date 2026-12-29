@@ -15,7 +15,7 @@ export const PLAN = {
       x('m-pressdown', 'Cable Triceps Pressdown', 'دفع ترايسبس بالكيبل', 'triceps', 3, 10, 15, [0, 2], SHORT),
       x('m-overhead', 'Overhead Cable Triceps Extension', 'ترايسبس كيبل فوق الرأس', 'triceps', 3, 10, 15, [0, 2], SHORT),
     ],
-    cardio: { en: 'Stair climber', ar: 'جهاز الدرج' },
+    cardio: { en: 'Stair climber', ar: 'الدرج المتحرك' },
   },
   2: {
     en: 'Back & Biceps A', ar: 'ظهر وبايسبس A', subEn: 'Thickness and lower back', subAr: 'سماكة الظهر وأسفل الظهر',
@@ -39,7 +39,7 @@ export const PLAN = {
       x('w-shrug', 'Dumbbell or Machine Shrug', 'شرق ترابيس بالدمبل أو الجهاز', 'traps', 3, 10, 15, [1, 2], NINETY),
       x('w-crunch', 'Cable Crunch', 'كرنش بطن بالكيبل', 'core', 3, 10, 15, [1, 2], MIN),
     ],
-    cardio: { en: 'Treadmill, incline walk', ar: 'مشي مائل على السير' },
+    cardio: { en: 'Treadmill, incline walk', ar: 'مشي بارتفاع على جهاز المشي' },
   },
   4: {
     en: 'Chest & Triceps B', ar: 'صدر وترايسبس B', subEn: 'Upper and lower chest', subAr: 'أعلى الصدر وأسفله',
@@ -64,7 +64,7 @@ export const PLAN = {
       x('f-hammer', 'Hammer Curl', 'هامر كيرل', 'biceps', 2, 10, 15, [0, 2], SHORT),
       x('f-reverse', 'Reverse EZ-Bar Curl', 'بايسبس عكسي ببار EZ', 'forearms', 2, 10, 15, [0, 2], SHORT, { eq: 'bar', bar: 10 }),
     ],
-    cardio: { en: 'Exercise bike', ar: 'الدراجة' },
+    cardio: { en: 'Treadmill, easy walk', ar: 'مشي خفيف على جهاز المشي' },
   },
   6: {
     en: 'Legs & Delts', ar: 'أرجل وأكتاف', subEn: 'Quads, hamstrings, calves, delt finisher', subAr: 'فخذ أمامي وخلفي، سمانة، ختام أكتاف',
@@ -99,13 +99,53 @@ export const CUES = {
   lean: { en: ['Straight-arm pulldown', 'Keep a slight forward lean.'], ar: ['سحب بذراع مستقيمة', 'ميلان بسيط للأمام طول التمرين.'] },
 };
 
-/* Cardio by week of the program: [first week, last week, min minutes, max minutes, text en, text ar] */
-export const CARDIO = [
-  [1, 2, 15, 20, 'Very easy. You can speak full sentences.', 'سهل جداً. تقدر تتكلم جمل كاملة.'],
-  [3, 4, 25, 25, 'Easy to moderate, same talk test.', 'سهل إلى متوسط، بنفس اختبار الكلام.'],
-  [5, 6, 30, 30, 'Two sessions steady. One with intervals: 1 min harder, 2 min easy, 6 times.', 'حصتين بسرعة ثابتة. وحصة متقطعة: دقيقة أقوى ودقيقتين سهل، 6 مرات.'],
-  [7, 8, 30, 35, 'Two sessions steady. One with the same intervals.', 'حصتين بسرعة ثابتة. وحصة متقطعة بنفس الطريقة.'],
-];
+/* Cardio after weights on Monday, Wednesday and Friday, in four two-week stages.
+   walk: minutes, km/h, incline in percent. climb: minutes, stair-climber level.
+   as: s steady, h hard, e easy. Every session opens and closes with an easy walk. */
+const walk = (min, kmh, up, as = 's') => ({ min, kmh, up, as }), climb = (min, lv, as = 's') => ({ min, lv, as });
+const stage = (reps, ...steps) => ({ reps, steps });
+export const WARM = walk(5, 4.5, 0), COOL = walk(5, 4, 0);
+export const WEEKS = [[1, 2], [3, 4], [5, 6], [7, 8]];
+export const CARDIO = {
+  1: [
+    stage(5, climb(1, 3, 'h'), climb(1, 1, 'e')),
+    stage(5, climb(2, 3, 'h'), climb(1, 2, 'e')),
+    stage(1, climb(20, 3)),
+    stage(1, climb(15, 3), climb(5, 4, 'h')),
+  ],
+  3: [
+    stage(1, walk(10, 5, 4)),
+    stage(1, walk(15, 5, 6)),
+    stage(6, walk(1, 6, 6, 'h'), walk(2, 5, 2, 'e')),
+    stage(7, walk(1, 6, 8, 'h'), walk(2, 5, 3, 'e')),
+  ],
+  5: [
+    stage(1, walk(10, 5, 2)),
+    stage(1, walk(15, 5.3, 3)),
+    stage(1, walk(20, 5.5, 3)),
+    stage(1, walk(25, 5.5, 4)),
+  ],
+};
+export const minutes = (st) => WARM.min + COOL.min + st.reps * st.steps.reduce((a, x) => a + x.min, 0);
+
+export const TIPS = {
+  en: [
+    ['The right level', 'You can say a full sentence while moving. In the hard minutes, a few words is fine.'],
+    ['Too hard', 'Lower the incline by 2% first, then the speed by 0.5. On the stairs, go down one level.'],
+    ['Could not finish', 'Repeat the same two weeks before moving on.'],
+    ['Handrails', 'A light touch for balance only.'],
+    ['Stair levels', 'They differ between machines. Trust the talk test more than the number.'],
+    ['Stop and see a doctor', 'For chest pain or pressure, dizziness, wheezing, or severe breathlessness even at an easy walk or at rest.'],
+  ],
+  ar: [
+    ['المستوى المناسب', 'تقدر تقول جملة كاملة وأنت تتمرن. في الدقائق القوية عادي كم كلمة بس.'],
+    ['إذا كان صعب', 'ينزل الارتفاع 2% أول، وبعدها السرعة 0.5. وعلى الدرج ينزل مستوى واحد.'],
+    ['إذا ما اكتملت الحصة', 'إعادة نفس الأسبوعين قبل الانتقال للي بعدهم.'],
+    ['المقابض', 'لمسة خفيفة للتوازن بس.'],
+    ['مستويات الدرج', 'تختلف من جهاز لجهاز. اختبار الكلام أهم من الرقم.'],
+    ['التوقف ومراجعة طبيب', 'مع ألم أو ضغط في الصدر، دوخة، صفير في النفس، أو ضيق نفس شديد حتى مع المشي السهل أو وقت الراحة.'],
+  ],
+};
 
 export const RULES = {
   en: [

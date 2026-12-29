@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { suggest, loadUp, loadDown, workingLoad, plates, deloadSets, e1rm, slope, warmup } from '../js/engine.js';
-import { PLAN, MUSCLES, CUES } from '../js/program.js';
+import { PLAN, MUSCLES, CUES, CARDIO, WEEKS, TIPS, minutes } from '../js/program.js';
 import { clean, blank } from '../js/store.js';
 import { words, has, make, count } from '../js/i18n.js';
 
@@ -64,6 +64,13 @@ test('every lift is complete and has its own id', () => {
   for (const e of all) { assert.ok(e.en && e.ar && MUSCLES[e.m] && e.lo <= e.hi && e.rir[0] <= e.rir[1]); if (e.cue) assert.ok(CUES[e.cue]); }
 });
 
+test('cardio: three days on the two machines at hand, building up over eight weeks', () => {
+  assert.deepEqual(Object.keys(CARDIO), Object.keys(PLAN).filter((d) => PLAN[d].cardio));
+  assert.deepEqual(Object.values(CARDIO).map((c) => c.map(minutes)), [[20, 25, 30, 30], [20, 25, 28, 31], [20, 25, 30, 35]]);
+  for (const [d, c] of Object.entries(CARDIO)) { assert.equal(c.length, WEEKS.length); for (const x of c.flatMap((s) => s.steps)) assert.ok(d === '1' ? x.lv >= 1 && x.lv <= 4 : x.kmh >= 5 && x.kmh <= 6 && x.up >= 2 && x.up <= 8); }
+  assert.equal(TIPS.en.length, TIPS.ar.length);
+  const c = clean({ cardioFrom: { k: '2026-12-28', w: 3 } }); assert.deepEqual(c.cardioFrom, { k: '2026-12-28', w: 3 }); assert.equal(clean({ cardioFrom: { k: 'x', w: 99 } }).cardioFrom, null);
+});
 test('a damaged or hostile backup is cleaned, a good one survives', () => {
   assert.deepEqual(clean(null), blank());
   const c = clean({ lang: 'xx', body: { '2026-01-01': 80, bad: 5, '2026-01-02': 'x' }, logs: { '2026-01-01': { day: 1, ex: { 'm-bench': { sets: [{ w: 80, r: 8, ok: true }, { w: 'a', r: 8, ok: true }] } } }, x: {}, '2026-01-03': { day: 9 } }, plan: { 1: 'no' } });
@@ -75,7 +82,7 @@ test('a damaged or hostile backup is cleaned, a good one survives', () => {
 test('every word used on screen exists in both languages', () => {
   for (const k of words) assert.ok(has(k, 0) && has(k, 1), k);
   const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  for (const [, k] of src.matchAll(/\bt\('(\w+)'/g)) if (k !== 'why_') assert.ok(words.includes(k), k);
+  for (const [, k] of src.matchAll(/\bt\('(\w+)'/g)) if (!k.endsWith('_')) assert.ok(words.includes(k), k);
   const vars = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
   for (const k of words) assert.equal(vars(make('en')(k)), vars(make('ar')(k)), k);
   assert.deepEqual([1, 2, 3, 11, 100, 103].map((n) => count('ar', n, 'set').replace(/[\u2066\u2069]/g, '')), ['جولة واحدة', 'جولتين', '3 جولات', '11 جولة', '100 جولة', '103 جولات']);

@@ -9,7 +9,8 @@ const T = {
   rest: ['Rest day', 'يوم راحة'], restText: ['Sunday is full rest. Never double up sessions on Monday.', 'الأحد راحة كاملة. لا يُجمع تمرينين يوم الاثنين.'], trainAnyway: ['Pick a workout anyway', 'اختيار تمرين'],
   weekLine: ['{n} of 6 workouts, {s}, {v}', '{n} من 6 أيام، {s}، {v}'],
   firstTime: ['First time', 'أول مرة'], sameLoad: ['Same weight', 'نفس الوزن'], ofSets: ['{a} of {b} sets', 'تم {a} من {b}'], repeat: ['Repeat', 'إعادة'],
-  cardio: ['Cardio', 'كارديو'], weekN: ['Week {n}', 'الأسبوع {n}'], done: ['Done', 'تم'], minutes: ['Minutes', 'الدقائق'],
+  cardio: ['Cardio', 'كارديو'], minS: ['min', 'د'], speed: ['Speed, km/h', 'السرعة كم/س'], incline: ['Incline', 'الارتفاع'], level: ['Level', 'المستوى'], cWarm: ['Warm-up, treadmill', 'إحماء على جهاز المشي'], cCool: ['Cool-down, treadmill', 'تهدئة على جهاز المشي'], c_s: ['Steady', 'ثابت'], c_h: ['Hard', 'قوي'], c_e: ['Easy', 'خفيف'],
+  tWalk: ['{m} at {v} km/h, {u} incline', '{m} سرعة {v} ارتفاع {u}'], tClimb: ['{m} at level {l}', '{m} مستوى {l}'], then: [', then ', '، ثم '], cHard: ['Too hard or too easy?', 'صعب أو سهل؟'], cPick: ['Which weeks fit you now?', 'أي أسابيع تناسبك الآن؟'], cPickNote: ['The plan goes on from your choice, starting this week.', 'الجدول يكمل من اختيارك، بداية من هذا الأسبوع.'], cSet: ['Cardio is now on weeks {a}–{b}', 'الكارديو صار على الأسبوع {a}–{b}'], cEach: ['Every session starts on the treadmill with {a}, and ends with {b}.', 'كل حصة تبدأ على جهاز المشي بـ {a}، وتنتهي بـ {b}.'], weekN: ['Week {n}', 'الأسبوع {n}'], done: ['Done', 'تم'], minutes: ['Minutes', 'الدقائق'],
   bw: ['Bodyweight', 'وزن الجسم'], weighted: ['Added weight', 'وزن إضافي'], assisted: ['Assisted', 'بمساعدة'],
   goal: ['{s} × {r} reps', '{s} × {r} عدات'], rir: ['{n} reps in reserve', '{n} عدات احتياط'], restShort: ['rest {n}', 'راحة {n}'],
   kFirst: ['First time. Pick a weight you can lift {r} times with {i} reps left.', 'أول مرة. اختر وزن تقدر ترفعه {r} عدات ويبقى لك {i} احتياط.'],
@@ -65,6 +66,8 @@ const NOUN = {
   workout: [['workout', 'workouts'], ['تمرين واحد', 'تمرينين', 'تمارين', 'تمرين']],
   set: [['set', 'sets'], ['جولة واحدة', 'جولتين', 'جولات', 'جولة']],
   week: [['week', 'weeks'], ['أسبوع واحد', 'أسبوعين', 'أسابيع', 'أسبوع']],
+  minute: [['min', 'min'], ['دقيقة', 'دقيقتين', 'دقائق', 'دقيقة']],
+  time: [['time', 'times'], ['مرة واحدة', 'مرتين', 'مرات', 'مرة']],
   weighin: [['weigh-in', 'weigh-ins'], ['قياس واحد', 'قياسين', 'قياسات', 'قياس']],
 };
 export function count(lang, n, noun) {

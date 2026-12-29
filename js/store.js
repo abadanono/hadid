@@ -1,6 +1,6 @@
 /* Everything the app remembers lives on this phone, under one key. Loads are stored in kilos. */
 const KEY = 'hadid';
-export const blank = () => ({ v: 1, lang: 'ar', unit: 'kg', start: null, plan: null, logs: {}, body: {}, goal: null, deload: null, sound: true, awake: true, backup: null, hint: true });
+export const blank = () => ({ v: 1, lang: 'ar', unit: 'kg', start: null, plan: null, logs: {}, body: {}, goal: null, deload: null, cardioFrom: null, sound: true, awake: true, backup: null, hint: true });
 
 const DAY = /^\d{4}-\d\d-\d\d$/;
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
@@ -30,6 +30,7 @@ export function clean(raw) {
   for (const k of ['start', 'deload', 'backup']) if (DAY.test(raw[k])) o[k] = raw[k];
   for (const k of ['sound', 'awake', 'hint']) if (raw[k] === false) o[k] = false;
   o.goal = num(raw.goal, 20, 400);
+  if (DAY.test(raw.cardioFrom?.k) && num(raw.cardioFrom.w, 1, 8)) o.cardioFrom = { k: raw.cardioFrom.k, w: Math.round(raw.cardioFrom.w) };
   if (raw.plan && typeof raw.plan === 'object') {
     o.plan = {};
     for (const d of [1, 2, 3, 4, 5, 6]) o.plan[d] = Array.isArray(raw.plan[d]) ? raw.plan[d].map(cleanEx).filter(Boolean) : null;
