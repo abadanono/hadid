@@ -100,9 +100,13 @@ export const CUES = {
 };
 
 /* Cardio after weights on Monday, Wednesday and Friday, in four two-week stages.
-   walk: minutes, km/h, incline in percent. climb: minutes, stair-climber level.
+   walk: minutes, km/h, incline in percent. climb: minutes, effort level 1 to 4, shown as a speed from STAIRS.
    as: s steady, h hard, e easy. Every session opens and closes with an easy walk. */
 const walk = (min, kmh, up, as = 's') => ({ min, kmh, up, as }), climb = (min, lv, as = 's') => ({ min, lv, as });
+/* What the gym's stair machine shows in its SPEED window for each effort level. Counted on that machine:
+   4.6 is 20 stairs in 30 seconds, 40 a minute. The other speeds follow in proportion, to the nearest half. */
+export const STAIRS = { 1: 3, 2: 3.5, 3: 4.5, 4: 5 };
+export const stairPace = (lv) => Math.round((STAIRS[lv] * 40) / 4.6 / 5) * 5;
 const stage = (reps, ...steps) => ({ reps, steps });
 export const WARM = walk(5, 4.5, 0), COOL = walk(5, 4, 0);
 export const WEEKS = [[1, 2], [3, 4], [5, 6], [7, 8]];
@@ -131,18 +135,18 @@ export const minutes = (st) => WARM.min + COOL.min + st.reps * st.steps.reduce((
 export const TIPS = {
   en: [
     ['The right level', 'You can say a full sentence while moving. In the hard minutes, a few words is fine.'],
-    ['Too hard', 'Lower the incline by 2% first, then the speed by 0.5. On the stairs, go down one level.'],
+    ['Too hard', 'Lower the incline by 2% first, then the speed by 0.5. On the stairs, lower the speed by 0.5.'],
     ['Could not finish', 'Repeat the same two weeks before moving on.'],
     ['Handrails', 'A light touch for balance only.'],
-    ['Stair speed', 'Levels differ between machines. If yours shows steps a minute (SPM), go by that number. The talk test matters more than either.'],
+    ['Stair speed', 'The speeds are for the machine you counted on: 4.6 is 20 stairs in 30 seconds. On another machine, count your stairs and go by stairs a minute.'],
     ['Stop and see a doctor', 'For chest pain or pressure, dizziness, wheezing, or severe breathlessness even at an easy walk or at rest.'],
   ],
   ar: [
     ['المستوى المناسب', 'تقدر تقول جملة كاملة وأنت تتمرن. في الدقائق القوية عادي كم كلمة بس.'],
-    ['إذا كان صعب', 'ينزل الارتفاع 2% أول، وبعدها السرعة 0.5. وعلى الدرج ينزل مستوى واحد.'],
+    ['إذا كان صعب', 'ينزل الارتفاع 2% أول، وبعدها السرعة 0.5. وعلى الدرج تنزل السرعة 0.5.'],
     ['إذا ما اكتملت الحصة', 'إعادة نفس الأسبوعين قبل الانتقال للي بعدهم.'],
     ['المقابض', 'لمسة خفيفة للتوازن بس.'],
-    ['سرعة الدرج', 'المستويات تختلف من جهاز لجهاز. إذا الجهاز يعرض عدد الدرجات بالدقيقة (SPM)، امش على هذا الرقم. واختبار الكلام أهم من الاثنين.'],
+    ['سرعة الدرج', 'السرعات على الجهاز اللي عديت عليه: 4.6 تساوي 20 درجة في 30 ثانية. على جهاز ثاني، عد درجاتك وامش على عدد الدرجات بالدقيقة.'],
     ['التوقف ومراجعة طبيب', 'مع ألم أو ضغط في الصدر، دوخة، صفير في النفس، أو ضيق نفس شديد حتى مع المشي السهل أو وقت الراحة.'],
   ],
 };

@@ -1,4 +1,4 @@
-import { PLAN, MUSCLES, CUES, CARDIO, WEEKS, WARM, COOL, TIPS, RULES, minutes } from './program.js';
+import { PLAN, MUSCLES, CUES, CARDIO, WEEKS, WARM, COOL, TIPS, RULES, STAIRS, stairPace, minutes } from './program.js';
 import { round, e1rm, workingLoad, suggest, deloadSets, plates, warmup, slope } from './engine.js';
 import { load, save, clean, blank } from './store.js';
 import { make, L, count } from './i18n.js';
@@ -119,7 +119,7 @@ const stageNo = (k) => { const i = WEEKS.findIndex((w) => weekNo(k) <= w[1]); re
 const cardioFor = (k) => CARDIO[dayFor(k)][stageNo(k)];
 const cardioMin = (k) => S.logs[k]?.cardio?.min ?? (CARDIO[dayFor(k)] ? minutes(cardioFor(k)) : 20);
 const weeksTxt = (i) => t('weeks', { a: L(WEEKS[i][0]), b: L(WEEKS[i][1]) });
-const stepTxt = (x) => { const m = count(S.lang, x.min, 'minute'); return x.lv ? t('tClimb', { m, l: L(x.lv) }) : t('tWalk', { m, v: L(x.kmh), u: L(x.up + '%') }); };
+const stepTxt = (x) => { const m = count(S.lang, x.min, 'minute'); return x.lv ? t('tClimb', { m, l: L(STAIRS[x.lv]) }) : t('tWalk', { m, v: L(x.kmh), u: L(x.up + '%') }); };
 const stageTxt = (st) => (st.reps > 1 ? count(S.lang, st.reps, 'time') + ': ' : '') + st.steps.map(stepTxt).join(t('then'));
 const exDone = (e, k) => okSets(S.logs[k]?.ex[e.id]).length >= setGoal(e, k);
 /* Lifts for a date: the plan, plus removed ones that were logged that day. */
@@ -183,13 +183,11 @@ function viewToday() {
 }
 /* Effort of a step, for the height of its bar: walking by speed and incline, stairs by level. */
 const effort = (x) => (x.lv ? 4.4 + x.lv : (((x.kmh * 1000) / 60) * (0.1 + 0.018 * x.up)) / 3.5 + 1);
-/* Stair machines go from 24 steps a minute at level 1 to 162 at level 20 (StairMaster). In between is an even spread, so shown to the nearest 5. */
-const stairPace = (lv) => Math.round((24 + ((lv - 1) * 138) / 19) / 5) * 5;
 function cardioCard(k, future) {
   const d = dayFor(k), st = cardioFor(k), g = S.logs[k]?.cardio, c = PLAN[d].cardio, off = future ? ' disabled' : '';
   const cell = (v, l) => `<span><b class="num">${L(v)}</b><small>${l}</small></span>`;
-  const row = (x) => `<li><span><b class="num">${L(x.min)} <small>${t('minS')}</small></b><small>${t('c_' + x.as)}</small></span>${x.lv ? cell(x.lv, t('level')) + cell('≈' + stairPace(x.lv), t('pace')) : cell(x.kmh, t('speed')) + cell(x.up + '%', t('incline'))}</li>`;
-  const bar = (x, on) => `<i class="${on ? 'on' : ''}" style="flex-grow:${x.min};height:${Math.round(((effort(x) - 1.4) / 7) * 100)}%">${x.lv ? L(x.lv) : ''}</i>`;
+  const row = (x) => `<li><span><b class="num">${L(x.min)} <small>${t('minS')}</small></b><small>${t('c_' + x.as)}</small></span>${x.lv ? cell(STAIRS[x.lv], t('level')) + cell('≈' + stairPace(x.lv), t('pace')) : cell(x.kmh, t('speed')) + cell(x.up + '%', t('incline'))}</li>`;
+  const bar = (x, on) => `<i class="${on ? 'on' : ''}" style="flex-grow:${x.min};height:${Math.round(((effort(x) - 1.4) / 7) * 100)}%">${x.lv ? L(STAIRS[x.lv]) : ''}</i>`;
   const part = (n, name, min, body) => `<li><h3><b class="num">${L(n)}</b><span>${name}</span><small>${count(S.lang, min, 'minute')}</small></h3>${body}</li>`;
   const walkTxt = (x) => `<p>${t('cAt', { v: L(x.kmh), u: L(x.up + '%') })}</p>`, stairs = !!st.steps[0].lv, going = run && !run.saved && run.k === k;
   const how = st.reps > 1 ? t('cRep', { n: `<mark>${count(S.lang, st.reps, 'time')}</mark>` }) : st.steps.length > 1 ? t('cSeq') : t('cSame');
@@ -547,7 +545,7 @@ function viewCardio() {
   const what = run.wait ? t(stairs ? 'cToStairs' : 'cToWalk') : t('c_' + x.as), then = !y ? t('cLast') : t('cNext', { s: coach.machine(x) === coach.machine(y) ? stepTxt(y) : t(coach.machine(y) === 'stairs' ? 'onStairs' : 'onWalk') });
   const sub = run.wait ? t('cSetTo') : run.end == null ? t('cPaused') : at ? t('cRound', { a: L(at), b: L(run.reps) }) : '';
   return `<div class="coach${!run.wait && (x.as === 'h' || x.as === 's') ? ' hot' : ''}${run.end == null ? ' still' : ''}">${top(t(stairs ? 'onStairs' : 'onWalk'))}
-    <section class="now" aria-live="polite"><h1>${what}</h1><p>${sub}</p><div class="vals${stairs ? ' one' : ''}">${stairs ? val(x.lv, t('level')) : val(x.kmh, t('speed')) + val(x.up + '%', t('incline'))}</div></section>
+    <section class="now" aria-live="polite"><h1>${what}</h1><p>${sub}</p><div class="vals${stairs ? ' one' : ''}">${stairs ? val(STAIRS[x.lv], t('level')) : val(x.kmh, t('speed')) + val(x.up + '%', t('incline'))}</div></section>
     <div class="clock"><b class="num" id="ctm" role="timer">${L(clock(Math.ceil(coach.left(run, now) / 1e3)))}</b><p id="cnext">${then}</p></div>
     <div class="track" dir="ltr" aria-hidden="true">${run.segs.map((s, i) => `<i class="${i < run.i ? 'was' : i === run.i ? 'is' : ''}" style="flex-grow:${s.min};height:${Math.round(((effort(s) - 1.4) / 7) * 100)}%"></i>`).join('')}</div>
     <div class="ctl"><p class="small">${run.wait && !run.i && S.sound ? t('cSound') : `<span id="call">${t('cLeft', { n: L(clock(Math.ceil(coach.leftAll(run, now) / 1e3))) })}</span>`}</p>

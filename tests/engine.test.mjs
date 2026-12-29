@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { suggest, loadUp, loadDown, workingLoad, plates, deloadSets, e1rm, slope, warmup } from '../js/engine.js';
 import * as coach from '../js/coach.js';
-import { PLAN, MUSCLES, CUES, CARDIO, WEEKS, TIPS, WARM, COOL, minutes } from '../js/program.js';
+import { PLAN, MUSCLES, CUES, CARDIO, WEEKS, TIPS, WARM, COOL, STAIRS, stairPace, minutes } from '../js/program.js';
 import { clean, blank } from '../js/store.js';
 import { words, has, make, count } from '../js/i18n.js';
 
@@ -69,6 +69,7 @@ test('cardio: three days on the two machines at hand, building up over eight wee
   assert.deepEqual(Object.keys(CARDIO), Object.keys(PLAN).filter((d) => PLAN[d].cardio));
   assert.deepEqual(Object.values(CARDIO).map((c) => c.map(minutes)), [[20, 25, 30, 30], [20, 25, 28, 31], [20, 25, 30, 35]]);
   for (const [d, c] of Object.entries(CARDIO)) { assert.equal(c.length, WEEKS.length); for (const x of c.flatMap((s) => s.steps)) assert.ok(d === '1' ? x.lv >= 1 && x.lv <= 4 : x.kmh >= 5 && x.kmh <= 6 && x.up >= 2 && x.up <= 8); }
+  assert.deepEqual([1, 2, 3, 4].map((l) => [STAIRS[l], stairPace(l)]), [[3, 25], [3.5, 30], [4.5, 40], [5, 45]]);
   assert.equal(TIPS.en.length, TIPS.ar.length);
   const c = clean({ cardioFrom: { k: '2026-12-28', w: 3 } }); assert.deepEqual(c.cardioFrom, { k: '2026-12-28', w: 3 }); assert.equal(clean({ cardioFrom: { k: 'x', w: 99 } }).cardioFrom, null);
 });

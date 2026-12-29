@@ -112,7 +112,7 @@ main { padding-bottom: calc(var(--tabs) + 32px); }
 [lang=ar] .chead h2 { line-height: 1.5; font-size: 18px; }
 .chead .inp { height: 46px; text-align: center; padding: 10px 4px; }
 .prof { display: flex; align-items: flex-end; gap: 2px; height: 66px; margin-top: 14px; border-bottom: 2px solid var(--ink); }
-.prof i { flex: 1 1 0; background: var(--bar); font: 800 12px/1.7 Archivo, sans-serif; text-align: center; overflow: hidden; }
+.prof i { flex: 1 1 0; background: var(--bar); font: 700 11px/1.8 Archivo, sans-serif; font-stretch: 62%; letter-spacing: -.03em; text-align: center; overflow: hidden; }
 .prof .on { background: var(--pop); border-top: 3px solid var(--ink); }
 .cardio > .btn { margin-top: 16px; }
 /* The guided session is read from a step or two away, mid-stride: the setting and the time fill the screen, and the whole page turns orange for the hard part. */
@@ -126,7 +126,7 @@ main { padding-bottom: calc(var(--tabs) + 32px); }
 .now p { font-size: 16px; min-height: 1.45em; }
 .vals { display: flex; justify-content: center; gap: 28px; margin-top: 4px; }
 .vals .num { display: block; font-size: clamp(52px, min(19vw, 12dvh), 84px); line-height: 1.05; letter-spacing: -.03em; }
-.vals.one .num { font-size: clamp(80px, min(38vw, 21dvh), 168px); line-height: .98; }
+.vals.one .num { font-size: clamp(76px, min(31vw, 20dvh), 140px); line-height: .98; }
 .vals small { display: block; font-size: 15px; font-weight: 600; }
 .clock { text-align: center; padding: 6px var(--pad) 14px; }
 .clock .num { display: block; font-size: clamp(44px, min(17vw, 10dvh), 74px); line-height: 1.1; letter-spacing: -.02em; }
@@ -333,5 +333,5 @@ dialog[open] { animation: rise .24s cubic-bezier(.2, .9, .3, 1); }
 /* Above the keyboard, for messages about a field. */
 #toast.top { top: calc(var(--top) + 10px); bottom: auto; }
 .solo #toast.top { bottom: auto; }
-@media (max-width: 374px) { :root { --pad: 14px; } .hd, .st { gap: 5px; } .step { grid-template-columns: 31px 1fr 31px; } .step input { font-size: 17px; } }
+@media (max-width: 374px) { :root { --pad: 14px; } .prof i { font-size: 9.5px; line-height: 2; } .hd, .st { gap: 5px; } .step { grid-template-columns: 31px 1fr 31px; } .step input { font-size: 17px; } }
 @media (prefers-reduced-motion: reduce) { *, ::backdrop { animation: none !important; transition: none !important; } }
