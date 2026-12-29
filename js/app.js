@@ -182,16 +182,22 @@ function viewToday() {
 }
 /* Effort of a step, for the height of its bar: walking by speed and incline, stairs by level. */
 const effort = (x) => (x.lv ? 4.4 + x.lv : (((x.kmh * 1000) / 60) * (0.1 + 0.018 * x.up)) / 3.5 + 1);
+/* Stair machines go from 24 steps a minute at level 1 to 162 at level 20 (StairMaster). In between is an even spread, so shown to the nearest 5. */
+const stairPace = (lv) => Math.round((24 + ((lv - 1) * 138) / 19) / 5) * 5;
 function cardioCard(k, future) {
   const d = dayFor(k), st = cardioFor(k), g = S.logs[k]?.cardio, c = PLAN[d].cardio, off = future ? ' disabled' : '';
   const cell = (v, l) => `<span><b class="num">${L(v)}</b><small>${l}</small></span>`;
-  const row = (x, name) => `<li><span><b class="num">${L(x.min)} <small>${t('minS')}</small></b><small>${name}</small></span>${x.lv ? cell(x.lv, t('level')) : cell(x.kmh, t('speed')) + cell(x.up + '%', t('incline'))}</li>`;
-  const bar = (x, on) => `<i class="${on ? 'on' : ''}" style="flex-grow:${x.min};height:${Math.round(((effort(x) - 1.4) / 7) * 100)}%"></i>`;
-  const main = st.steps.map((x) => row(x, t('c_' + x.as))).join('');
+  const row = (x) => `<li><span><b class="num">${L(x.min)} <small>${t('minS')}</small></b><small>${t('c_' + x.as)}</small></span>${x.lv ? cell(x.lv, t('level')) + cell('≈' + stairPace(x.lv), t('pace')) : cell(x.kmh, t('speed')) + cell(x.up + '%', t('incline'))}</li>`;
+  const bar = (x, on) => `<i class="${on ? 'on' : ''}" style="flex-grow:${x.min};height:${Math.round(((effort(x) - 1.4) / 7) * 100)}%">${x.lv ? L(x.lv) : ''}</i>`;
+  const part = (n, name, min, body) => `<li><h3><b class="num">${L(n)}</b><span>${name}</span><small>${count(S.lang, min, 'minute')}</small></h3>${body}</li>`;
+  const walkTxt = (x) => `<p>${t('cAt', { v: L(x.kmh), u: L(x.up + '%') })}</p>`, stairs = !!st.steps[0].lv;
+  const how = st.reps > 1 ? t('cRep', { n: `<mark>${count(S.lang, st.reps, 'time')}</mark>` }) : st.steps.length > 1 ? t('cSeq') : t('cSame');
   return `<section class="cardio"><div class="chead"><div><h2>${S.lang === 'ar' ? c.ar : c.en}</h2><p class="mut small">${weeksTxt(stageNo(k))}${sep()}${count(S.lang, minutes(st), 'minute')}</p></div>
-      <input class="inp num" data-f="cardio" inputmode="numeric" value="${cardioMin(k)}" aria-label="${t('minutes')}"${off}><button class="ck" data-a="cardio" aria-pressed="${!!g?.ok}" aria-label="${t('cardio')}"${off}>${I.tick}</button></div>
+      <label><small>${t('minutes')}</small><input class="inp num" data-f="cardio" inputmode="numeric" value="${cardioMin(k)}"${off}></label><div><small aria-hidden="true">${t('done')}</small><button class="ck" data-a="cardio" aria-pressed="${!!g?.ok}" aria-label="${t('cardio')}"${off}>${I.tick}</button></div></div>
     <div class="prof" dir="ltr" aria-hidden="true">${bar(WARM)}${Array.from({ length: st.reps }, () => st.steps.map((x) => bar(x, true)).join('')).join('')}${bar(COOL)}</div>
-    <ol class="steps"><li class="edge"><ol>${row(WARM, t('cWarm'))}</ol></li><li class="main">${st.reps > 1 ? `<mark>${count(S.lang, st.reps, 'time')}</mark>` : ''}<ol>${main}</ol></li><li class="edge"><ol>${row(COOL, t('cCool'))}</ol></li></ol>
+    <ol class="steps">${part(1, t('cWarm'), WARM.min, walkTxt(WARM))}
+      ${part(2, t(stairs ? 'onStairs' : 'onWalk'), minutes(st) - WARM.min - COOL.min, `${stairs ? `<p>${t('stairHow')}</p>` : ''}<p class="how">${how}</p><ol>${st.steps.map(row).join('')}</ol>`)}
+      ${part(3, t('cCool'), COOL.min, walkTxt(COOL))}</ol>
     <button class="txt" data-a="cHelp">${t('cHard')}</button></section>`;
 }
 const tips = () => `<dl class="txts">${TIPS[S.lang].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;

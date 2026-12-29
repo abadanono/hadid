@@ -134,7 +134,7 @@ export const TIPS = {
     ['Too hard', 'Lower the incline by 2% first, then the speed by 0.5. On the stairs, go down one level.'],
     ['Could not finish', 'Repeat the same two weeks before moving on.'],
     ['Handrails', 'A light touch for balance only.'],
-    ['Stair levels', 'They differ between machines. Trust the talk test more than the number.'],
+    ['Stair speed', 'Levels differ between machines. If yours shows steps a minute (SPM), go by that number. The talk test matters more than either.'],
     ['Stop and see a doctor', 'For chest pain or pressure, dizziness, wheezing, or severe breathlessness even at an easy walk or at rest.'],
   ],
   ar: [
@@ -142,7 +142,7 @@ export const TIPS = {
     ['إذا كان صعب', 'ينزل الارتفاع 2% أول، وبعدها السرعة 0.5. وعلى الدرج ينزل مستوى واحد.'],
     ['إذا ما اكتملت الحصة', 'إعادة نفس الأسبوعين قبل الانتقال للي بعدهم.'],
     ['المقابض', 'لمسة خفيفة للتوازن بس.'],
-    ['مستويات الدرج', 'تختلف من جهاز لجهاز. اختبار الكلام أهم من الرقم.'],
+    ['سرعة الدرج', 'المستويات تختلف من جهاز لجهاز. إذا الجهاز يعرض عدد الدرجات بالدقيقة (SPM)، امش على هذا الرقم. واختبار الكلام أهم من الاثنين.'],
     ['التوقف ومراجعة طبيب', 'مع ألم أو ضغط في الصدر، دوخة، صفير في النفس، أو ضيق نفس شديد حتى مع المشي السهل أو وقت الراحة.'],
   ],
 };
