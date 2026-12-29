@@ -15,7 +15,7 @@ export const PLAN = {
       x('m-pressdown', 'Cable Triceps Pressdown', 'دفع ترايسبس بالكيبل', 'triceps', 3, 10, 15, [0, 2], SHORT),
       x('m-overhead', 'Overhead Cable Triceps Extension', 'ترايسبس كيبل فوق الرأس', 'triceps', 3, 10, 15, [0, 2], SHORT),
     ],
-    cardio: { en: 'Stair climber', ar: 'الدرج المتحرك' },
+    cardio: { en: 'Treadmill, steady climb', ar: 'صعود بسرعة ثابتة على جهاز المشي' },
   },
   2: {
     en: 'Back & Biceps A', ar: 'ظهر وبايسبس A', subEn: 'Thickness and lower back', subAr: 'سماكة الظهر وأسفل الظهر',
@@ -100,23 +100,22 @@ export const CUES = {
 };
 
 /* Cardio after weights on Monday, Wednesday and Friday, in four two-week stages.
-   walk: minutes, km/h, incline in percent. climb: minutes, effort level 1 to 4, shown as a speed from STAIRS.
+   walk: minutes, km/h, incline in percent. climb: minutes on the stairs, all at one speed.
    as: s steady, h hard, e easy. Every session opens and closes with an easy walk. */
-const walk = (min, kmh, up, as = 's') => ({ min, kmh, up, as }), climb = (min, lv, as = 's') => ({ min, lv, as });
-/* What the gym's stair machine shows in its SPEED window for each effort level. Counted on that machine:
-   4.6 is 20 stairs in 30 seconds, 40 a minute. 4.5 proved far too slow for the hard part, so that starts at 5.5;
-   the Slower and Faster buttons move all of them together. */
-export const STAIRS = { 1: 4, 2: 4.5, 3: 5.5, 4: 6 };
+const walk = (min, kmh, up, as = 's') => ({ min, kmh, up, as }), climb = (min) => ({ min, lv: 3, as: 's' });
+/* The gym's stair machine has a SPEED window in a unit of its own: 4.6 was counted as 40 stairs a minute.
+   So it gets one steady speed to start from, and the Slower and Faster buttons do the rest. */
+export const STAIR = 6;
 export const stairPace = (speed) => Math.round((speed * 40) / 4.6);
 const stage = (reps, ...steps) => ({ reps, steps });
 export const WARM = walk(5, 4.5, 0), COOL = walk(5, 4, 0);
 export const WEEKS = [[1, 2], [3, 4], [5, 6], [7, 8]];
 export const CARDIO = {
   1: [
-    stage(5, climb(1, 3, 'h'), climb(1, 1, 'e')),
-    stage(5, climb(2, 3, 'h'), climb(1, 2, 'e')),
-    stage(1, climb(20, 3)),
-    stage(1, climb(15, 3), climb(5, 4, 'h')),
+    stage(1, walk(10, 5, 5)),
+    stage(1, walk(15, 5, 5)),
+    stage(1, walk(20, 5, 6)),
+    stage(1, walk(20, 5, 7)),
   ],
   3: [
     stage(1, walk(10, 5, 4)),
@@ -131,6 +130,8 @@ export const CARDIO = {
     stage(1, walk(25, 5.5, 4)),
   ],
 };
+/* Monday on the stairs instead, for those who prefer it: the same minutes. */
+export const CLIMB = [10, 15, 20, 20].map((min) => stage(1, climb(min)));
 export const minutes = (st) => WARM.min + COOL.min + st.reps * st.steps.reduce((a, x) => a + x.min, 0);
 
 export const TIPS = {
@@ -140,7 +141,7 @@ export const TIPS = {
     ['Too easy', 'Tap Faster, one step at a time. Stop where you can say only a few words in the hard minutes.'],
     ['Could not finish', 'Repeat the same two weeks before moving on.'],
     ['Handrails', 'A light touch for balance only.'],
-    ['Stair speed', 'The speeds are for the machine you counted on: 4.6 is 20 stairs in 30 seconds. On another machine, count your stairs and go by stairs a minute.'],
+    ['On the stairs', 'One speed for the whole session. Tap Faster or Slower until you can say only a short sentence, then stay there. If the machine changes speed by itself, it is running a program: start it again with Quick Start or Manual.'],
     ['Stop and see a doctor', 'For chest pain or pressure, dizziness, wheezing, or severe breathlessness even at an easy walk or at rest.'],
   ],
   ar: [
@@ -149,7 +150,7 @@ export const TIPS = {
     ['إذا كان سهل', 'اضغط أسرع، خطوة خطوة. ووقف عند السرعة اللي تقدر تقول عليها كم كلمة بس في الدقائق القوية.'],
     ['إذا ما اكتملت الحصة', 'إعادة نفس الأسبوعين قبل الانتقال للي بعدهم.'],
     ['المقابض', 'لمسة خفيفة للتوازن بس.'],
-    ['سرعة الدرج', 'السرعات على الجهاز اللي عديت عليه: 4.6 تساوي 20 درجة في 30 ثانية. على جهاز ثاني، عد درجاتك وامش على عدد الدرجات بالدقيقة.'],
+    ['على الدرج', 'سرعة وحدة طول الحصة. اضغط أسرع أو أبطأ لين تقدر تقول جملة قصيرة بس، واثبت عليها. إذا الجهاز يغيّر السرعة لحاله فهو على برنامج: شغّله من جديد على Quick Start أو Manual.'],
     ['التوقف ومراجعة طبيب', 'مع ألم أو ضغط في الصدر، دوخة، صفير في النفس، أو ضيق نفس شديد حتى مع المشي السهل أو وقت الراحة.'],
   ],
 };

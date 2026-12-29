@@ -11,7 +11,7 @@ const T = {
   firstTime: ['First time', 'أول مرة'], sameLoad: ['Same weight', 'نفس الوزن'], ofSets: ['{a} of {b} sets', 'تم {a} من {b}'], repeat: ['Repeat', 'إعادة'],
   cardio: ['Cardio', 'كارديو'], minS: ['min', 'د'], speed: ['Speed, km/h', 'السرعة كم/س'], incline: ['Incline', 'الارتفاع'], level: ['Speed', 'السرعة'], pace: ['stairs a minute', 'درجة بالدقيقة'], cWarm: ['Warm up on the treadmill', 'إحماء على جهاز المشي'], cCool: ['Cool down on the treadmill', 'تهدئة على جهاز المشي'],
   onStairs: ['Stair climber', 'الدرج المتحرك'], onWalk: ['Treadmill', 'جهاز المشي'], cAt: ['Speed {v} km/h, incline {u}', 'السرعة {v} كم/س، الارتفاع {u}'],
-  stairHow: ['The stairs have speed only, no incline. Change it until the SPEED window shows the number below.', 'الدرج له سرعة بس، ما له ارتفاع. غيّرها لين يطلع الرقم اللي تحت في خانة SPEED.'],
+  stairHow: ['The stairs have no incline. Change the speed until the SPEED window shows the number below.', 'الدرج ما له ارتفاع. غيّر السرعة لين يطلع الرقم اللي تحت في خانة SPEED.'],
   slower: ['Slower', 'أبطأ'], faster: ['Faster', 'أسرع'], pStairs: ['Speed on the stairs', 'سرعة الدرج'], pWalk: ['Speed on the treadmill', 'سرعة جهاز المشي'],
   cGo: ['Start with the timer', 'ابدأ مع المؤقت'], cBack: ['Back to the timer', 'رجوع للمؤقت'], c_w: ['Warm-up', 'إحماء'], c_c: ['Cool-down', 'تهدئة'],
   cToStairs: ['Get on the stair climber', 'اطلع على الدرج المتحرك'], cToWalk: ['Get on the treadmill', 'اطلع على جهاز المشي'], cSetTo: ['Set it to this, then tap the button.', 'اضبطه على هذا، وبعدها اضغط الزر.'],

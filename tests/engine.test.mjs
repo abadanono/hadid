@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { suggest, loadUp, loadDown, workingLoad, plates, deloadSets, e1rm, slope, warmup } from '../js/engine.js';
 import * as coach from '../js/coach.js';
-import { PLAN, MUSCLES, CUES, CARDIO, WEEKS, TIPS, WARM, COOL, STAIRS, stairPace, minutes } from '../js/program.js';
+import { PLAN, MUSCLES, CUES, CARDIO, WEEKS, TIPS, WARM, COOL, CLIMB, stairPace, minutes } from '../js/program.js';
 import { clean, blank } from '../js/store.js';
 import { words, has, make, count } from '../js/i18n.js';
 
@@ -68,15 +68,16 @@ test('every lift is complete and has its own id', () => {
 test('cardio: three days on the two machines at hand, building up over eight weeks', () => {
   assert.deepEqual(Object.keys(CARDIO), Object.keys(PLAN).filter((d) => PLAN[d].cardio));
   assert.deepEqual(Object.values(CARDIO).map((c) => c.map(minutes)), [[20, 25, 30, 30], [20, 25, 28, 31], [20, 25, 30, 35]]);
-  for (const [d, c] of Object.entries(CARDIO)) { assert.equal(c.length, WEEKS.length); for (const x of c.flatMap((s) => s.steps)) assert.ok(d === '1' ? x.lv >= 1 && x.lv <= 4 : x.kmh >= 5 && x.kmh <= 6 && x.up >= 2 && x.up <= 8); }
-  assert.deepEqual([1, 2, 3, 4].map((l) => [STAIRS[l], stairPace(STAIRS[l])]), [[4, 35], [4.5, 39], [5.5, 48], [6, 52]]); assert.equal(stairPace(4.6), 40);
+  for (const [d, c] of Object.entries(CARDIO)) { assert.equal(c.length, WEEKS.length); for (const x of c.flatMap((s) => s.steps)) assert.ok(x.kmh >= 5 && x.kmh <= 6 && x.up >= 2 && x.up <= 8); }
+  assert.equal(stairPace(4.6), 40); assert.deepEqual(CLIMB.map(minutes), CARDIO[1].map(minutes)); assert.ok([...CLIMB, ...CARDIO[1], ...CARDIO[5]].every((s) => s.reps === 1 && s.steps.length === 1), 'one steady speed');
+  assert.deepEqual([true, 1, undefined].map((climb) => clean({ climb }).climb), [true, false, false]);
   assert.deepEqual([{ stairs: 1.5, walk: -1 }, { stairs: 99, walk: 'x' }, null].map((pace) => clean({ pace }).pace), [{ stairs: 1.5, walk: -1 }, { stairs: 0, walk: 0 }, { stairs: 0, walk: 0 }]);
   assert.equal(TIPS.en.length, TIPS.ar.length);
   const c = clean({ cardioFrom: { k: '2026-12-28', w: 3 } }); assert.deepEqual(c.cardioFrom, { k: '2026-12-28', w: 3 }); assert.equal(clean({ cardioFrom: { k: 'x', w: 99 } }).cardioFrom, null);
 });
 test('guided cardio: waits at each machine, counts only what was done, and catches up after a locked phone', () => {
-  const M = 6e4, on = (d, i = 0) => coach.begin('2026-12-28', CARDIO[d][i], WARM, COOL);
-  for (const [d, c] of Object.entries(CARDIO)) c.forEach((st, i) => assert.equal(coach.leftAll(on(d, i), 0), minutes(st) * M));
+  const M = 6e4, mix = { reps: 5, steps: [{ min: 1, lv: 3, as: 'h' }, { min: 1, lv: 1, as: 'e' }] }, on = (d, i = 0) => coach.begin('2026-12-28', d === 1 ? mix : CARDIO[d][i], WARM, COOL);
+  for (const [d, c] of Object.entries(CARDIO)) c.forEach((st) => assert.equal(coach.leftAll(coach.begin('2026-12-28', st, WARM, COOL), 0), minutes(st) * M));
   const r = on(1); assert.equal(r.segs.length, 12); assert.equal(coach.advance(r, 9e9), null, 'nothing runs before Ready');
   coach.resume(r, 0); assert.equal(coach.left(r, 2 * M), 3 * M); assert.equal(coach.advance(r, 60 * M), 5 * M); assert.deepEqual([r.i, r.wait, r.end, r.left], [1, true, null, M], 'the stairs do not start by themselves');
   coach.resume(r, 60 * M); assert.equal(coach.advance(r, 63.5 * M), 63 * M); assert.deepEqual([r.i, coach.round(r), r.segs[r.i].lv, coach.left(r, 63.5 * M)], [4, 2, 1, M / 2]);

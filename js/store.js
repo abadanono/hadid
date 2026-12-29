@@ -1,6 +1,6 @@
 /* Everything the app remembers lives on this phone, under one key. Loads are stored in kilos. */
 const KEY = 'hadid';
-export const blank = () => ({ v: 1, lang: 'ar', unit: 'kg', start: null, plan: null, logs: {}, body: {}, goal: null, deload: null, cardioFrom: null, pace: { stairs: 0, walk: 0 }, sound: true, awake: true, backup: null, hint: true });
+export const blank = () => ({ v: 1, lang: 'ar', unit: 'kg', start: null, plan: null, logs: {}, body: {}, goal: null, deload: null, cardioFrom: null, pace: { stairs: 0, walk: 0 }, climb: false, sound: true, awake: true, backup: null, hint: true });
 
 /* How far the cardio speeds may be moved from the plan, for each machine. */
 export const PACE = { stairs: [-2.5, 5], walk: [-1.5, 2] };
@@ -34,6 +34,7 @@ export function clean(raw) {
   for (const k of ['sound', 'awake', 'hint']) if (raw[k] === false) o[k] = false;
   o.goal = num(raw.goal, 20, 400);
   if (DAY.test(raw.cardioFrom?.k) && num(raw.cardioFrom.w, 1, 8)) o.cardioFrom = { k: raw.cardioFrom.k, w: Math.round(raw.cardioFrom.w) };
+  if (raw.climb === true) o.climb = true;
   for (const [m, [lo, hi]] of Object.entries(PACE)) o.pace[m] = Math.round((num(raw.pace?.[m], lo, hi) ?? 0) * 2) / 2;
   if (raw.plan && typeof raw.plan === 'object') {
     o.plan = {};

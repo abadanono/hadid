@@ -1,4 +1,4 @@
-import { PLAN, MUSCLES, CUES, CARDIO, WEEKS, WARM, COOL, TIPS, RULES, STAIRS, stairPace, minutes } from './program.js';
+import { PLAN, MUSCLES, CUES, CARDIO, WEEKS, WARM, COOL, TIPS, RULES, CLIMB, STAIR, stairPace, minutes } from './program.js';
 import { round, e1rm, workingLoad, suggest, deloadSets, plates, warmup, slope } from './engine.js';
 import { load, save, clean, blank, PACE } from './store.js';
 import { make, L, count } from './i18n.js';
@@ -116,11 +116,14 @@ const live = (k) => k === today() || (S.logs[k]?.start > 0 && !S.logs[k].end && 
 /* Cardio week: counted from the program's start, or from the weeks picked by hand. The last stage stays on. */
 const weekNo = (k) => { const c = S.cardioFrom, by = c && monday(k) >= c.k ? c : { k: S.start ?? k, w: 1 }; return Math.max(1, Math.floor((dayNo(monday(k)) - dayNo(monday(by.k))) / 7) + by.w); };
 const stageNo = (k) => { const i = WEEKS.findIndex((w) => weekNo(k) <= w[1]); return i < 0 ? WEEKS.length - 1 : i; };
-const cardioFor = (k) => CARDIO[dayFor(k)][stageNo(k)];
+/* Monday's session is on the treadmill or, if so chosen, on the stairs. */
+const stagesOf = (d) => (+d === 1 && S.climb ? CLIMB : CARDIO[d]);
+const cardioName = (d) => (stagesOf(d) === CLIMB ? t('onStairs') : S.lang === 'ar' ? PLAN[d].cardio.ar : PLAN[d].cardio.en);
+const cardioFor = (k) => stagesOf(dayFor(k))[stageNo(k)];
 const cardioMin = (k) => S.logs[k]?.cardio?.min ?? (CARDIO[dayFor(k)] ? minutes(cardioFor(k)) : 20);
 const weeksTxt = (i) => t('weeks', { a: L(WEEKS[i][0]), b: L(WEEKS[i][1]) });
 /* The speed to set: the plan's, moved by what the person chose with Slower and Faster. */
-const speedOf = (x) => round(x.lv ? STAIRS[x.lv] + S.pace.stairs : x.kmh + S.pace.walk, 1);
+const speedOf = (x) => round(x.lv ? STAIR + S.pace.stairs : x.kmh + S.pace.walk, 1);
 const stepTxt = (x) => { const m = count(S.lang, x.min, 'minute'); return x.lv ? t('tClimb', { m, l: L(speedOf(x)) }) : t('tWalk', { m, v: L(speedOf(x)), u: L(x.up + '%') }); };
 const stageTxt = (st) => (st.reps > 1 ? count(S.lang, st.reps, 'time') + ': ' : '') + st.steps.map(stepTxt).join(t('then'));
 const exDone = (e, k) => okSets(S.logs[k]?.ex[e.id]).length >= setGoal(e, k);
@@ -186,15 +189,16 @@ function viewToday() {
 /* Effort of a step, for the height of its bar: walking by speed and incline, stairs by level. */
 const effort = (x) => (x.lv ? 4.4 + x.lv : (((x.kmh * 1000) / 60) * (0.1 + 0.018 * x.up)) / 3.5 + 1);
 function cardioCard(k, future) {
-  const d = dayFor(k), st = cardioFor(k), g = S.logs[k]?.cardio, c = PLAN[d].cardio, off = future ? ' disabled' : '';
+  const d = dayFor(k), st = cardioFor(k), g = S.logs[k]?.cardio, off = future ? ' disabled' : '';
   const cell = (v, l) => `<span><b class="num">${L(v)}</b><small>${l}</small></span>`;
   const row = (x) => `<li><span><b class="num">${L(x.min)} <small>${t('minS')}</small></b><small>${t('c_' + x.as)}</small></span>${x.lv ? cell(speedOf(x), t('level')) + cell('≈' + stairPace(speedOf(x)), t('pace')) : cell(speedOf(x), t('speed')) + cell(x.up + '%', t('incline'))}</li>`;
-  const bar = (x, on) => `<i class="${on ? 'on' : ''}" style="flex-grow:${x.min};height:${Math.round(((effort(x) - 1.4) / 7) * 100)}%">${x.lv ? L(speedOf(x)) : ''}</i>`;
+  const bar = (x, on) => `<i class="${on ? 'on' : ''}" style="flex-grow:${x.min};height:${Math.round(((effort(x) - 1.4) / 7) * 100)}%"></i>`;
   const part = (n, name, min, body) => `<li><h3><b class="num">${L(n)}</b><span>${name}</span><small>${count(S.lang, min, 'minute')}</small></h3>${body}</li>`;
   const walkTxt = (x) => `<p>${t('cAt', { v: L(speedOf(x)), u: L(x.up + '%') })}</p>`, stairs = !!st.steps[0].lv, going = run && !run.saved && run.k === k;
   const how = st.reps > 1 ? t('cRep', { n: `<mark>${count(S.lang, st.reps, 'time')}</mark>` }) : st.steps.length > 1 ? t('cSeq') : t('cSame');
-  return `<section class="cardio"><div class="chead"><div><h2>${S.lang === 'ar' ? c.ar : c.en}</h2><p class="mut small">${weeksTxt(stageNo(k))}${sep()}${count(S.lang, minutes(st), 'minute')}</p></div>
+  return `<section class="cardio"><div class="chead"><div><h2>${cardioName(d)}</h2><p class="mut small">${weeksTxt(stageNo(k))}${sep()}${count(S.lang, minutes(st), 'minute')}</p></div>
       <label><small>${t('minutes')}</small><input class="inp num" data-f="cardio" inputmode="numeric" value="${cardioMin(k)}"${off}></label><div><small aria-hidden="true">${t('done')}</small><button class="ck" data-a="cardio" aria-pressed="${!!g?.ok}" aria-label="${t('cardio')}"${off}>${I.tick}</button></div></div>
+    ${d === 1 && !going ? `<div class="seg">${[[0, 'onWalk'], [1, 'onStairs']].map(([v, w]) => `<button data-a="climb" data-v="${v}" aria-pressed="${+S.climb === v}">${t(w)}</button>`).join('')}</div>` : ''}
     <div class="prof" dir="ltr" aria-hidden="true">${bar(WARM)}${Array.from({ length: st.reps }, () => st.steps.map((x) => bar(x, true)).join('')).join('')}${bar(COOL)}</div>
     ${future || (g?.ok && !going) ? '' : `<button class="btn${going ? '' : ' line'}" data-a="${going ? 'cOpen' : 'cStart'}">${t(going ? 'cBack' : 'cGo')}</button>`}
     <ol class="steps">${part(1, t('cWarm'), WARM.min, walkTxt(WARM))}
@@ -384,7 +388,7 @@ function viewPlan() {
   <div style="border-top:1px solid var(--line)">${[1, 2, 3, 4, 5, 6].map((d) => { const ex = planOf(d), on = ex.filter((e) => !e.off);
     return `<details class="pday" data-d="${d}"${ui.openDay === d ? ' open' : ''}><summary><span><small>${dn(d)}</small>${esc(dayName(d))}</span>${I.down}</summary><ul>${on.map((e) => `<li><button data-a="edit" data-id="${e.id}"><b>${esc(nameOf(e))}</b><span class="mut small">${[t('goal', { s: L(e.sets), r: range(e.lo, e.hi) }), L('RIR ' + (e.rir[0] === e.rir[1] ? e.rir[0] : e.rir.join('–'))), secs(e.rest)].join(sep())}</span></button></li>`).join('')}</ul>
       <div class="foot"><button class="txt" data-a="addEx" data-d="${d}">${t('plAdd')}</button>${ex.filter((e) => e.off).map((e) => `<p class="small mut">${t('plRemoved')}: ${esc(nameOf(e))} <button class="txt" data-a="restore" data-id="${e.id}">${t('plRestore')}</button></p>`).join('')}</div></details>`; }).join('')}</div>
-  <section class="sec"><h2>${t('plCardio')}</h2><p class="mut">${t('cEach', { a: stepTxt(WARM), b: stepTxt(COOL) })}${S.start ? ` ${t('plNow')}: ${t('weekN', { n: L(now) })}.` : ''}</p>${Object.keys(CARDIO).map((d) => `<h3>${dn(d)}${sep()}${S.lang === 'ar' ? PLAN[d].cardio.ar : PLAN[d].cardio.en}</h3><ul class="ladder">${CARDIO[d].map((st, i) => `<li><b>${S.start && stageNo(today()) === i ? `<mark>${weeksTxt(i)}</mark>` : weeksTxt(i)}</b><b>${count(S.lang, minutes(st), 'minute')}</b><p>${stageTxt(st)}</p></li>`).join('')}</ul>`).join('')}<div style="height:10px"></div>${tips()}</section>
+  <section class="sec"><h2>${t('plCardio')}</h2><p class="mut">${t('cEach', { a: stepTxt(WARM), b: stepTxt(COOL) })}${S.start ? ` ${t('plNow')}: ${t('weekN', { n: L(now) })}.` : ''}</p>${Object.keys(CARDIO).map((d) => `<h3>${dn(d)}${sep()}${cardioName(d)}</h3><ul class="ladder">${stagesOf(d).map((st, i) => `<li><b>${S.start && stageNo(today()) === i ? `<mark>${weeksTxt(i)}</mark>` : weeksTxt(i)}</b><b>${count(S.lang, minutes(st), 'minute')}</b><p>${stageTxt(st)}</p></li>`).join('')}</ul>`).join('')}<div style="height:10px"></div>${tips()}</section>
   <section class="sec"><h2>${t('deload')}</h2><p class="mut">${t('deloadText')}</p>${inDeload(today()) ? `<p style="margin-bottom:10px"><mark>${t('deloadUntil', { d: dShort(plus(S.deload, 6)) })}</mark></p><button class="btn line" data-a="deload" data-v="0">${t('deloadOff')}</button>` : `<button class="btn line" data-a="deload" data-v="1">${t('deloadOn')}</button>`}</section>
   <section class="sec"><h2>${t('plRules')}</h2><dl class="txts">${RULES[S.lang].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></section>
   <section class="sec"><h2>${t('plCues')}</h2><dl class="txts">${Object.values(CUES).map((c) => `<dt>${c[S.lang][0]}</dt><dd>${c[S.lang][1]}</dd>`).join('')}</dl></section>
@@ -664,7 +668,8 @@ const act = {
   cEnd: () => { const m = runMin(); ask(t('cEnd'), m ? t('cEndQ', { n: count(S.lang, m, 'minute') }) : t('cEndNone'), t(m ? 'cEndYes' : 'cEnd'), () => { if (run && !run.saved) bank(); leaveRun(); }); },
   cSave: () => { bank(); leaveRun(); },
   cLeave: () => leaveRun(),
-  cHelp: () => { const k = ui.date, d = dayFor(k), now = stageNo(k); openSheet(t('cHard'), `<div class="paced"><b>${t(CARDIO[d][now].steps[0].lv ? 'pStairs' : 'pWalk')}</b><p>${stageTxt(CARDIO[d][now])}</p>${adjust(coach.machine(CARDIO[d][now].steps[0]))}</div>${tips()}<h2 class="h2" style="margin-top:26px">${t('cPick')}</h2><p class="mut small">${t('cPickNote')}</p><div class="opts">${CARDIO[d].map((st, i) => `<button data-a="cStage" data-i="${i}"><b>${i === now ? `<mark>${weeksTxt(i)}</mark>` : weeksTxt(i)}</b><span class="mut small">${stageTxt(st)}</span></button>`).join('')}</div>`); },
+  cHelp: () => { const k = ui.date, d = dayFor(k), now = stageNo(k); openSheet(t('cHard'), `<div class="paced"><b>${t(stagesOf(d)[now].steps[0].lv ? 'pStairs' : 'pWalk')}</b><p>${stageTxt(stagesOf(d)[now])}</p>${adjust(coach.machine(stagesOf(d)[now].steps[0]))}</div>${tips()}<h2 class="h2" style="margin-top:26px">${t('cPick')}</h2><p class="mut small">${t('cPickNote')}</p><div class="opts">${stagesOf(d).map((st, i) => `<button data-a="cStage" data-i="${i}"><b>${i === now ? `<mark>${weeksTxt(i)}</mark>` : weeksTxt(i)}</b><span class="mut small">${stageTxt(st)}</span></button>`).join('')}</div>`); },
+  climb: (d) => { S.climb = d.v === '1'; commit(); render(true); },
   pace: (d) => { const [lo, hi] = PACE[d.m]; S.pace[d.m] = Math.min(hi, Math.max(lo, S.pace[d.m] + +d.n)); commit(); render(true); if (sheet.open) act.cHelp(); },
   cStage: (d) => { const i = +d.i; S.start ??= monday(today()); S.cardioFrom = { k: monday(today()), w: WEEKS[i][0] }; commit(); closeSheet(); render(true); toast(t('cSet', { a: L(WEEKS[i][0]), b: L(WEEKS[i][1]) })); },
   finish: () => { const l = S.logs[ui.date]; if (live(ui.date)) l.end = Date.now(); rest = null; keepRest(); commit(); render(true); summary(); },
