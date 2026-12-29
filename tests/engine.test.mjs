@@ -69,7 +69,8 @@ test('cardio: three days on the two machines at hand, building up over eight wee
   assert.deepEqual(Object.keys(CARDIO), Object.keys(PLAN).filter((d) => PLAN[d].cardio));
   assert.deepEqual(Object.values(CARDIO).map((c) => c.map(minutes)), [[20, 25, 30, 30], [20, 25, 28, 31], [20, 25, 30, 35]]);
   for (const [d, c] of Object.entries(CARDIO)) { assert.equal(c.length, WEEKS.length); for (const x of c.flatMap((s) => s.steps)) assert.ok(d === '1' ? x.lv >= 1 && x.lv <= 4 : x.kmh >= 5 && x.kmh <= 6 && x.up >= 2 && x.up <= 8); }
-  assert.deepEqual([1, 2, 3, 4].map((l) => [STAIRS[l], stairPace(l)]), [[3, 25], [3.5, 30], [4.5, 40], [5, 45]]);
+  assert.deepEqual([1, 2, 3, 4].map((l) => [STAIRS[l], stairPace(STAIRS[l])]), [[4, 35], [4.5, 39], [5.5, 48], [6, 52]]); assert.equal(stairPace(4.6), 40);
+  assert.deepEqual([{ stairs: 1.5, walk: -1 }, { stairs: 99, walk: 'x' }, null].map((pace) => clean({ pace }).pace), [{ stairs: 1.5, walk: -1 }, { stairs: 0, walk: 0 }, { stairs: 0, walk: 0 }]);
   assert.equal(TIPS.en.length, TIPS.ar.length);
   const c = clean({ cardioFrom: { k: '2026-12-28', w: 3 } }); assert.deepEqual(c.cardioFrom, { k: '2026-12-28', w: 3 }); assert.equal(clean({ cardioFrom: { k: 'x', w: 99 } }).cardioFrom, null);
 });

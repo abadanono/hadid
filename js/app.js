@@ -1,6 +1,6 @@
 import { PLAN, MUSCLES, CUES, CARDIO, WEEKS, WARM, COOL, TIPS, RULES, STAIRS, stairPace, minutes } from './program.js';
 import { round, e1rm, workingLoad, suggest, deloadSets, plates, warmup, slope } from './engine.js';
-import { load, save, clean, blank } from './store.js';
+import { load, save, clean, blank, PACE } from './store.js';
 import { make, L, count } from './i18n.js';
 import { stairs, columns, trend, spark } from './charts.js';
 import * as coach from './coach.js';
@@ -119,7 +119,9 @@ const stageNo = (k) => { const i = WEEKS.findIndex((w) => weekNo(k) <= w[1]); re
 const cardioFor = (k) => CARDIO[dayFor(k)][stageNo(k)];
 const cardioMin = (k) => S.logs[k]?.cardio?.min ?? (CARDIO[dayFor(k)] ? minutes(cardioFor(k)) : 20);
 const weeksTxt = (i) => t('weeks', { a: L(WEEKS[i][0]), b: L(WEEKS[i][1]) });
-const stepTxt = (x) => { const m = count(S.lang, x.min, 'minute'); return x.lv ? t('tClimb', { m, l: L(STAIRS[x.lv]) }) : t('tWalk', { m, v: L(x.kmh), u: L(x.up + '%') }); };
+/* The speed to set: the plan's, moved by what the person chose with Slower and Faster. */
+const speedOf = (x) => round(x.lv ? STAIRS[x.lv] + S.pace.stairs : x.kmh + S.pace.walk, 1);
+const stepTxt = (x) => { const m = count(S.lang, x.min, 'minute'); return x.lv ? t('tClimb', { m, l: L(speedOf(x)) }) : t('tWalk', { m, v: L(speedOf(x)), u: L(x.up + '%') }); };
 const stageTxt = (st) => (st.reps > 1 ? count(S.lang, st.reps, 'time') + ': ' : '') + st.steps.map(stepTxt).join(t('then'));
 const exDone = (e, k) => okSets(S.logs[k]?.ex[e.id]).length >= setGoal(e, k);
 /* Lifts for a date: the plan, plus removed ones that were logged that day. */
@@ -186,10 +188,10 @@ const effort = (x) => (x.lv ? 4.4 + x.lv : (((x.kmh * 1000) / 60) * (0.1 + 0.018
 function cardioCard(k, future) {
   const d = dayFor(k), st = cardioFor(k), g = S.logs[k]?.cardio, c = PLAN[d].cardio, off = future ? ' disabled' : '';
   const cell = (v, l) => `<span><b class="num">${L(v)}</b><small>${l}</small></span>`;
-  const row = (x) => `<li><span><b class="num">${L(x.min)} <small>${t('minS')}</small></b><small>${t('c_' + x.as)}</small></span>${x.lv ? cell(STAIRS[x.lv], t('level')) + cell('≈' + stairPace(x.lv), t('pace')) : cell(x.kmh, t('speed')) + cell(x.up + '%', t('incline'))}</li>`;
-  const bar = (x, on) => `<i class="${on ? 'on' : ''}" style="flex-grow:${x.min};height:${Math.round(((effort(x) - 1.4) / 7) * 100)}%">${x.lv ? L(STAIRS[x.lv]) : ''}</i>`;
+  const row = (x) => `<li><span><b class="num">${L(x.min)} <small>${t('minS')}</small></b><small>${t('c_' + x.as)}</small></span>${x.lv ? cell(speedOf(x), t('level')) + cell('≈' + stairPace(speedOf(x)), t('pace')) : cell(speedOf(x), t('speed')) + cell(x.up + '%', t('incline'))}</li>`;
+  const bar = (x, on) => `<i class="${on ? 'on' : ''}" style="flex-grow:${x.min};height:${Math.round(((effort(x) - 1.4) / 7) * 100)}%">${x.lv ? L(speedOf(x)) : ''}</i>`;
   const part = (n, name, min, body) => `<li><h3><b class="num">${L(n)}</b><span>${name}</span><small>${count(S.lang, min, 'minute')}</small></h3>${body}</li>`;
-  const walkTxt = (x) => `<p>${t('cAt', { v: L(x.kmh), u: L(x.up + '%') })}</p>`, stairs = !!st.steps[0].lv, going = run && !run.saved && run.k === k;
+  const walkTxt = (x) => `<p>${t('cAt', { v: L(speedOf(x)), u: L(x.up + '%') })}</p>`, stairs = !!st.steps[0].lv, going = run && !run.saved && run.k === k;
   const how = st.reps > 1 ? t('cRep', { n: `<mark>${count(S.lang, st.reps, 'time')}</mark>` }) : st.steps.length > 1 ? t('cSeq') : t('cSame');
   return `<section class="cardio"><div class="chead"><div><h2>${S.lang === 'ar' ? c.ar : c.en}</h2><p class="mut small">${weeksTxt(stageNo(k))}${sep()}${count(S.lang, minutes(st), 'minute')}</p></div>
       <label><small>${t('minutes')}</small><input class="inp num" data-f="cardio" inputmode="numeric" value="${cardioMin(k)}"${off}></label><div><small aria-hidden="true">${t('done')}</small><button class="ck" data-a="cardio" aria-pressed="${!!g?.ok}" aria-label="${t('cardio')}"${off}>${I.tick}</button></div></div>
@@ -200,6 +202,7 @@ function cardioCard(k, future) {
       ${part(3, t('cCool'), COOL.min, walkTxt(COOL))}</ol>
     <button class="txt" data-a="cHelp">${t('cHard')}</button></section>`;
 }
+const adjust = (m) => `<div class="adj">${[[-0.5, 'slower', '−'], [0.5, 'faster', '+']].map(([n, w, s]) => `<button data-a="pace" data-m="${m}" data-n="${n}"${S.pace[m] === PACE[m][n < 0 ? 0 : 1] ? ' disabled' : ''}><b>${s}</b> ${t(w)}</button>`).join('')}</div>`;
 const tips = () => `<dl class="txts">${TIPS[S.lang].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
 function liftRow(e, k, future) {
   const g = S.logs[k]?.ex[e.id], ok = okSets(g), a = aim(e, k), n = setGoal(e, k);
@@ -545,7 +548,7 @@ function viewCardio() {
   const what = run.wait ? t(stairs ? 'cToStairs' : 'cToWalk') : t('c_' + x.as), then = !y ? t('cLast') : t('cNext', { s: coach.machine(x) === coach.machine(y) ? stepTxt(y) : t(coach.machine(y) === 'stairs' ? 'onStairs' : 'onWalk') });
   const sub = run.wait ? t('cSetTo') : run.end == null ? t('cPaused') : at ? t('cRound', { a: L(at), b: L(run.reps) }) : '';
   return `<div class="coach${!run.wait && (x.as === 'h' || x.as === 's') ? ' hot' : ''}${run.end == null ? ' still' : ''}">${top(t(stairs ? 'onStairs' : 'onWalk'))}
-    <section class="now" aria-live="polite"><h1>${what}</h1><p>${sub}</p><div class="vals${stairs ? ' one' : ''}">${stairs ? val(STAIRS[x.lv], t('level')) : val(x.kmh, t('speed')) + val(x.up + '%', t('incline'))}</div></section>
+    <section class="now" aria-live="polite"><h1>${what}</h1><p>${sub}</p><div class="vals${stairs ? ' one' : ''}">${stairs ? val(speedOf(x), t('level')) : val(speedOf(x), t('speed')) + val(x.up + '%', t('incline'))}</div>${adjust(coach.machine(x))}</section>
     <div class="clock"><b class="num" id="ctm" role="timer">${L(clock(Math.ceil(coach.left(run, now) / 1e3)))}</b><p id="cnext">${then}</p></div>
     <div class="track" dir="ltr" aria-hidden="true">${run.segs.map((s, i) => `<i class="${i < run.i ? 'was' : i === run.i ? 'is' : ''}" style="flex-grow:${s.min};height:${Math.round(((effort(s) - 1.4) / 7) * 100)}%"></i>`).join('')}</div>
     <div class="ctl"><p class="small">${run.wait && !run.i && S.sound ? t('cSound') : `<span id="call">${t('cLeft', { n: L(clock(Math.ceil(coach.leftAll(run, now) / 1e3))) })}</span>`}</p>
@@ -661,7 +664,8 @@ const act = {
   cEnd: () => { const m = runMin(); ask(t('cEnd'), m ? t('cEndQ', { n: count(S.lang, m, 'minute') }) : t('cEndNone'), t(m ? 'cEndYes' : 'cEnd'), () => { if (run && !run.saved) bank(); leaveRun(); }); },
   cSave: () => { bank(); leaveRun(); },
   cLeave: () => leaveRun(),
-  cHelp: () => { const k = ui.date, d = dayFor(k), now = stageNo(k); openSheet(t('cHard'), `${tips()}<h2 class="h2" style="margin-top:26px">${t('cPick')}</h2><p class="mut small">${t('cPickNote')}</p><div class="opts">${CARDIO[d].map((st, i) => `<button data-a="cStage" data-i="${i}"><b>${i === now ? `<mark>${weeksTxt(i)}</mark>` : weeksTxt(i)}</b><span class="mut small">${stageTxt(st)}</span></button>`).join('')}</div>`); },
+  cHelp: () => { const k = ui.date, d = dayFor(k), now = stageNo(k); openSheet(t('cHard'), `<div class="paced"><b>${t(CARDIO[d][now].steps[0].lv ? 'pStairs' : 'pWalk')}</b><p>${stageTxt(CARDIO[d][now])}</p>${adjust(coach.machine(CARDIO[d][now].steps[0]))}</div>${tips()}<h2 class="h2" style="margin-top:26px">${t('cPick')}</h2><p class="mut small">${t('cPickNote')}</p><div class="opts">${CARDIO[d].map((st, i) => `<button data-a="cStage" data-i="${i}"><b>${i === now ? `<mark>${weeksTxt(i)}</mark>` : weeksTxt(i)}</b><span class="mut small">${stageTxt(st)}</span></button>`).join('')}</div>`); },
+  pace: (d) => { const [lo, hi] = PACE[d.m]; S.pace[d.m] = Math.min(hi, Math.max(lo, S.pace[d.m] + +d.n)); commit(); render(true); if (sheet.open) act.cHelp(); },
   cStage: (d) => { const i = +d.i; S.start ??= monday(today()); S.cardioFrom = { k: monday(today()), w: WEEKS[i][0] }; commit(); closeSheet(); render(true); toast(t('cSet', { a: L(WEEKS[i][0]), b: L(WEEKS[i][1]) })); },
   finish: () => { const l = S.logs[ui.date]; if (live(ui.date)) l.end = Date.now(); rest = null; keepRest(); commit(); render(true); summary(); },
   bsave: () => {

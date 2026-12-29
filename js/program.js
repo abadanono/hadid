@@ -104,9 +104,10 @@ export const CUES = {
    as: s steady, h hard, e easy. Every session opens and closes with an easy walk. */
 const walk = (min, kmh, up, as = 's') => ({ min, kmh, up, as }), climb = (min, lv, as = 's') => ({ min, lv, as });
 /* What the gym's stair machine shows in its SPEED window for each effort level. Counted on that machine:
-   4.6 is 20 stairs in 30 seconds, 40 a minute. The other speeds follow in proportion, to the nearest half. */
-export const STAIRS = { 1: 3, 2: 3.5, 3: 4.5, 4: 5 };
-export const stairPace = (lv) => Math.round((STAIRS[lv] * 40) / 4.6 / 5) * 5;
+   4.6 is 20 stairs in 30 seconds, 40 a minute. 4.5 proved far too slow for the hard part, so that starts at 5.5;
+   the Slower and Faster buttons move all of them together. */
+export const STAIRS = { 1: 4, 2: 4.5, 3: 5.5, 4: 6 };
+export const stairPace = (speed) => Math.round((speed * 40) / 4.6);
 const stage = (reps, ...steps) => ({ reps, steps });
 export const WARM = walk(5, 4.5, 0), COOL = walk(5, 4, 0);
 export const WEEKS = [[1, 2], [3, 4], [5, 6], [7, 8]];
@@ -136,6 +137,7 @@ export const TIPS = {
   en: [
     ['The right level', 'You can say a full sentence while moving. In the hard minutes, a few words is fine.'],
     ['Too hard', 'Lower the incline by 2% first, then the speed by 0.5. On the stairs, lower the speed by 0.5.'],
+    ['Too easy', 'Tap Faster, one step at a time. Stop where you can say only a few words in the hard minutes.'],
     ['Could not finish', 'Repeat the same two weeks before moving on.'],
     ['Handrails', 'A light touch for balance only.'],
     ['Stair speed', 'The speeds are for the machine you counted on: 4.6 is 20 stairs in 30 seconds. On another machine, count your stairs and go by stairs a minute.'],
@@ -144,6 +146,7 @@ export const TIPS = {
   ar: [
     ['المستوى المناسب', 'تقدر تقول جملة كاملة وأنت تتمرن. في الدقائق القوية عادي كم كلمة بس.'],
     ['إذا كان صعب', 'ينزل الارتفاع 2% أول، وبعدها السرعة 0.5. وعلى الدرج تنزل السرعة 0.5.'],
+    ['إذا كان سهل', 'اضغط أسرع، خطوة خطوة. ووقف عند السرعة اللي تقدر تقول عليها كم كلمة بس في الدقائق القوية.'],
     ['إذا ما اكتملت الحصة', 'إعادة نفس الأسبوعين قبل الانتقال للي بعدهم.'],
     ['المقابض', 'لمسة خفيفة للتوازن بس.'],
     ['سرعة الدرج', 'السرعات على الجهاز اللي عديت عليه: 4.6 تساوي 20 درجة في 30 ثانية. على جهاز ثاني، عد درجاتك وامش على عدد الدرجات بالدقيقة.'],
