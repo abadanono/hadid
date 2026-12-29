@@ -143,6 +143,14 @@ test('the timer waits in sight on every lift, starts by hand, and remembers a ne
   await a.tap('[data-a=restStart]'); assert.ok(await a.page.locator('body.resting').count()); await a.page.evaluate(() => { location.hash = '#today'; }); await a.sees('.field h1', /صدر/); assert.ok(await a.page.locator('#rest').isVisible());
   await a.tap('#rest [data-n="0"]'); assert.ok(await a.page.locator('#rest').isHidden());
 });
+test('the timer starts on any day, also when an old day is being edited, and that day survives a restart', async () => {
+  const a = await open({ at: new Date(2026, 11, 29, 14, 33), state: { v: 1, lang: 'en', hint: false } }); await a.page.locator('.days button').nth(0).click(); await a.page.click('[data-a=open][data-id=m-incline]');
+  assert.match(await a.text('.xtop'), /Editing 28 Dec/); assert.match(await a.text('#rest.idle'), /2:00/);
+  await a.fill(`${set(0)} input[data-f=w]`, '7.5'); await a.fill(`${set(0)} input[data-f=r]`, '8'); await a.tap(`${set(0)} .ck`); assert.ok(await a.page.locator('body.resting').count()); assert.match(await a.text('#rest .tm'), /2:00|1:59/);
+  await a.page.reload(); assert.match(await a.text('.xtop'), /Editing 28 Dec/); assert.ok(await a.page.locator('body.resting').count());
+  await a.tap('#rest [data-n="0"]'); await a.to(new Date(2027, 0, 20, 18)); await a.page.evaluate(() => { location.hash = '#stats/m-incline'; }); await a.page.click('[data-a=editLog]'); await a.tap(`${set(1)} .ck`); assert.ok(await a.page.locator('body.resting').count());
+  const l = (await a.S()).logs; assert.deepEqual(Object.keys(l), ['2026-12-28']); assert.equal(l['2026-12-28'].ex['m-incline'].sets.filter((s) => s.ok).length, 2);
+});
 test('assisted pull-ups are stored as help and move toward bodyweight', async () => {
   const a = await open({ at: new Date(2027, 0, 1, 18), hash: '#lift/f-pullup' });
   await a.tap('[data-a=neg][data-v="1"]');

@@ -451,8 +451,8 @@ function settings() {
     <div class="f" style="margin-top:22px"><span class="lab">${t('sBackup')}</span><p class="mut small">${t('sBackupNote')} ${t('sLast', { d: S.backup ? dShort(S.backup) : t('never') })}</p><div class="two"><button class="btn" data-a="export">${t('sExport')}</button><button class="btn line" data-a="import">${t('sImport')}</button></div></div>
     <p class="small" id="off" style="margin-top:22px"></p><button class="txt" data-a="erase" style="color:var(--red)">${t('sErase')}</button>`, async (s) => {
     $('#sstart', s).onchange = (e) => { if (e.target.value) { S.start = e.target.value; S.cardioFrom = null; commit(); render(true); } };
-    const ok = !!navigator.serviceWorker?.controller && (await caches.keys().catch(() => [])).some((k) => k.startsWith('hadid-'));
-    const o = $('#off', s); if (o) { o.textContent = ok ? t('offYes') : t('offNo'); o.className = 'small' + (ok ? '' : ' mut'); }
+    const ok = !!navigator.serviceWorker?.controller && (await caches.keys().catch(() => [])).find((k) => k.startsWith('hadid-'));
+    const o = $('#off', s); if (o) { o.textContent = ok ? `${t('offYes')}${sep()}${t('ver', { n: L(ok.slice(6)) })}` : t('offNo'); o.className = 'small' + (ok ? '' : ' mut'); }
   });
 }
 function editSheet(id, day) {
@@ -585,7 +585,7 @@ const act = {
     const was = exDone(e, k);
     s.ok = !s.ok;
     if (s.ok && live(k)) delete S.logs[k].end;
-    if (s.ok && (live(k) || (!ui.backTo && monday(k) === monday(today())))) startRest(e.rest);
+    if (s.ok) startRest(e.rest);
     if (!trained(S.logs[k])) delete S.logs[k].start;
     commit();
     if (!was && exDone(e, k)) ui.slid = e.id;
@@ -653,7 +653,10 @@ document.addEventListener('input', (ev) => {
   if (f === 'r') s.r = Math.min(500, Math.round(v)); else putWeight(g, j, toKg(Math.min(2000, Math.abs(v)) * ((g.neg ?? s.w < 0) ? -1 : 1)));
   commit();
 });
-document.addEventListener('focusin', (ev) => { const i = ev.target; if (i.matches?.('.step input, [data-f=bval], [data-f=cardio]')) { const v = i.value; setTimeout(() => { if (i.value === v) i.setSelectionRange?.(0, 99); }); } });
+/* A tapped number is selected whole, so typing replaces it. The tap itself does it, before any key can arrive; the timer is for moving between fields without a tap. */
+let landed = null;
+document.addEventListener('click', (ev) => { if (landed && ev.target === landed) landed.setSelectionRange?.(0, 99); landed = null; }, true);
+document.addEventListener('focusin', (ev) => { const i = ev.target; if (i.matches?.('.step input, [data-f=bval], [data-f=cardio]')) { landed = i; const v = i.value; setTimeout(() => { if (i.value === v) i.setSelectionRange?.(0, 99); }); } });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches?.('input')) ev.target.blur(); });
 document.addEventListener('change', (ev) => {
   const i = ev.target, f = i.dataset?.f;
@@ -684,11 +687,25 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- start ---------- */
 ui.date = today(); ui.week = monday(ui.date);
 try {
-  const p = JSON.parse(localStorage.getItem('hadid-at'));
-  /* iOS drops apps from memory: come back to the lift that was open. */
-  if (p && Date.now() - p.t < 30 * 6e4 && !location.hash && /^#lift\//.test(p.h) && p.d === ui.date) history.replaceState(null, '', p.h);
+  const p = JSON.parse(localStorage.getItem('hadid-at')), updated = location.search.includes('v=');
+  if (updated) history.replaceState(null, '', location.pathname + location.hash);
+  /* iOS drops apps from memory, and an update reloads the page: come back to the screen and the day that were open. */
+  if (p && Date.now() - p.t < 30 * 6e4 && /^\d{4}-\d\d-\d\d$/.test(p.d) && (updated || (/^#lift\//.test(p.h) && (!location.hash || location.hash === p.h)))) {
+    if (p.h) history.replaceState(null, '', p.h);
+    ui.date = p.d; ui.week = monday(p.d);
+  }
 } catch { /* start fresh */ }
 render();
 document.fonts?.ready.then(centre);
 navigator.storage?.persist?.().catch(() => {});
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker, first = !sw.controller;
+  let reg, asked = Date.now(), fresh = false;
+  /* A new version shows itself: at once, or after the number being typed or the open sheet is done with. */
+  const swap = () => { if (fresh && !document.activeElement?.matches?.('input, textarea') && !$('#sheet').open) location.replace(`./?v=${Date.now()}${location.hash}`); };
+  sw.addEventListener('controllerchange', () => { if (!first) { fresh = true; swap(); } });
+  addEventListener('hashchange', swap);
+  /* The phone can keep the app open for days, so look for a new version on coming back too. */
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; swap(); if (Date.now() - asked > 6e4) { asked = Date.now(); reg?.update().catch(() => {}); } });
+  sw.register('sw.js').then((r) => { reg = r; }).catch(() => {});
+}

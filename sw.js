@@ -1,6 +1,6 @@
 /* Puts the whole app on the phone at first open. After that it never needs the network.
    Change VERSION with every release: the phone fetches the new files and drops the old ones. */
-const VERSION = 'hadid-3';
+const VERSION = 'hadid-4';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/charts.js', 'js/engine.js', 'js/i18n.js', 'js/program.js', 'js/store.js',
@@ -13,8 +13,11 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith('hadid-') && k !== VERSION) await caches.delete(k);
+  const old = (await caches.keys()).filter((k) => k.startsWith('hadid-') && k !== VERSION);
+  for (const k of old) await caches.delete(k);
   await self.clients.claim();
+  /* Versions 1 to 3 cannot reload themselves after an update, so it is done for them. Not awaited: the new page waits for this event. */
+  if (old.some((k) => /^hadid-[123]$/.test(k))) for (const c of await self.clients.matchAll({ type: 'window' })) { const u = new URL(c.url); u.searchParams.set('v', VERSION); c.navigate(u.href).catch(() => {}); }
 })()));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
