@@ -12,7 +12,7 @@ const errors = [], tests = [], mine = new AsyncLocalStorage();
 let passed = 0, failed = 0;
 const strip = (s) => s.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
 
-async function open({ at = new Date(2026, 11, 28, 18), state, device = 'iPhone 14', hash = '', sw = 'block', base = URL0 } = {}) {
+async function open({ at = new Date(2026, 11, 28, 18), state, device = 'iPhone 14', hash = '', sw = 'block', base = URL0, keyboard = false } = {}) {
   const ctx = await browser.newContext({ ...devices[device], deviceScaleFactor: 1, serviceWorkers: sw, acceptDownloads: true });
   mine.getStore().push(ctx);
   const page = await ctx.newPage();
@@ -20,6 +20,8 @@ async function open({ at = new Date(2026, 11, 28, 18), state, device = 'iPhone 1
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   if (state) await page.addInitScript((s) => { if (!localStorage.hadid) localStorage.hadid = s; }, JSON.stringify(state));
+  /* iPhone: tapping a button does not take focus from the field being typed in. */
+  if (keyboard) await page.addInitScript(() => document.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); }, true));
   await page.goto(base + hash);
   const h = {
     ctx, page, text: async (q) => strip(await page.locator(q).first().innerText()), S: () => page.evaluate(() => JSON.parse(localStorage.hadid ?? 'null')),
@@ -113,13 +115,33 @@ test('rest timer runs, adjusts, survives a restart and ends', async () => {
   await a.tap('#rest [data-n="15"]'); assert.match(await a.text('#rest .tm'), /1:3\d/);
   await a.page.reload(); assert.match(await a.text('#rest .tm'), /1:3\d/);
   await a.page.clock.runFor(100_000); assert.ok(await a.page.locator('#rest.go').count()); assert.match(await a.text('#rest .tm'), /0:00/);
-  await a.tap('#rest [data-n="0"]'); assert.ok(await a.page.locator('#rest').isHidden());
+  await a.tap('#rest [data-n="0"]'); assert.ok(await a.page.locator('#rest.idle').count());
 });
 test('a workout that runs past midnight stays on its own day', async () => {
   const a = await open({ at: new Date(2026, 11, 28, 23, 50), hash: '#lift/m-bench' }); await doSets(a, 80, [8]); await a.tap('#rest [data-n="0"]');
   await a.page.clock.setSystemTime(new Date(2026, 11, 29, 0, 10)); await a.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await a.fill(`${set(1)} input[data-f=r]`, '7'); await a.tap(`${set(1)} .ck`); assert.ok(await a.page.locator('#rest').isVisible());
   const l = (await a.S()).logs; assert.deepEqual(Object.keys(l), ['2026-12-28']); assert.equal(l['2026-12-28'].ex['m-bench'].sets.filter((s) => s.ok).length, 2);
+});
+test('typing and ticking with the iPhone keyboard still open logs the set and starts the timer', async () => {
+  const a = await open({ keyboard: true, hash: '#lift/m-bench' });
+  await a.page.click(`${set(0)} input[data-f=w]`); await a.page.keyboard.type('82.5'); await a.page.click(`${set(0)} input[data-f=r]`); await a.page.keyboard.type('8'); await a.tap(`${set(0)} .ck`);
+  assert.deepEqual((await a.S()).logs['2026-12-28'].ex['m-bench'].sets.map((s) => [s.w, s.r, s.ok]), [[82.5, 8, true], [82.5, null, false], [82.5, null, false]]);
+  assert.ok(await a.page.locator('body.resting').count()); assert.match(await a.text('#rest .tm'), /3:00|2:59/); assert.equal(await a.page.evaluate(() => document.activeElement.tagName === 'INPUT'), false);
+  await a.page.click(`${set(1)} input[data-f=r]`); await a.page.keyboard.type('7'); await a.tap(`${set(1)} .ck`); assert.equal((await a.S()).logs['2026-12-28'].ex['m-bench'].sets[1].ok, true);
+  await a.page.click(`${set(0)} input[data-f=w]`); await a.page.keyboard.type('85'); await a.tap('[data-a=addSet]'); const s = (await a.S()).logs['2026-12-28'].ex['m-bench'].sets; assert.deepEqual([s[0].w, s[0].ok, s[1].w, s.length], [85, true, 82.5, 4]);
+});
+test('ticking a set with grey reps logs the number shown and starts the timer', async () => {
+  const a = await open({ keyboard: true, hash: '#lift/m-bench' });
+  await a.page.click(`${set(0)} input[data-f=w]`); await a.page.keyboard.type('80'); await a.tap(`${set(0)} .ck`); assert.ok(await a.page.locator('body.resting').count());
+  await a.page.click(`${set(1)} input[data-f=r]`); await a.page.keyboard.type('7'); await a.tap(`${set(1)} .ck`); assert.equal(await a.page.locator(`${set(2)} input[data-f=r]`).getAttribute('placeholder'), '7'); await a.tap(`${set(2)} .ck`);
+  assert.deepEqual((await a.S()).logs['2026-12-28'].ex['m-bench'].sets.map((s) => [s.w, s.r, s.ok]), [[80, 5, true], [80, 7, true], [80, 7, true]]);
+});
+test('the timer waits in sight on every lift, starts by hand, and remembers a new rest time', async () => {
+  const a = await open({ hash: '#lift/m-fly' }); assert.match(await a.text('#rest.idle'), /1:30 الراحة تبدأ لما تأشر ✓/);
+  await a.tap('#rest [data-n="15"]'); assert.match(await a.text('#rest .tm'), /1:45/); await a.page.reload(); assert.match(await a.text('#rest .tm'), /1:45/);
+  await a.tap('[data-a=restStart]'); assert.ok(await a.page.locator('body.resting').count()); await a.page.evaluate(() => { location.hash = '#today'; }); await a.sees('.field h1', /صدر/); assert.ok(await a.page.locator('#rest').isVisible());
+  await a.tap('#rest [data-n="0"]'); assert.ok(await a.page.locator('#rest').isHidden());
 });
 test('assisted pull-ups are stored as help and move toward bodyweight', async () => {
   const a = await open({ at: new Date(2027, 0, 1, 18), hash: '#lift/f-pullup' });
@@ -160,7 +182,7 @@ test('finishing early records the time', async () => {
 test('past days can be filled in, future days are only a preview', async () => {
   const a = await open({ at: new Date(2026, 11, 30, 18) });
   await a.page.locator('.days button').nth(0).click(); await a.tap('.lifts li button'); await doSets(a, 70, [6]);
-  assert.ok((await a.S()).logs['2026-12-28']); assert.ok(await a.page.locator('#rest').isHidden());
+  assert.ok((await a.S()).logs['2026-12-28']); assert.ok(await a.page.locator('body.resting').count(), 'a set logged for this week starts the timer');
   await a.tap('[data-a=back]'); await a.page.locator('.days button').nth(5).click(); await a.tap('.field [data-a=doToday]');
   assert.match(await a.text('.field h1'), /أرجل/); await a.tap('.lifts li button'); await doSets(a, 100, [8]);
   assert.equal((await a.S()).logs['2026-12-30'].day, 6);

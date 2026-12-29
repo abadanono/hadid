@@ -221,7 +221,7 @@ function viewLift(id) {
   <div class="xhead"><h1>${esc(nameOf(e))}</h1>${S.lang === 'ar' && e.en !== e.ar ? `<p dir="ltr" style="text-align:right">${esc(e.en)}</p>` : ''}<p>${[t('goal', { s: L(n), r: range(e.lo, e.hi) }), t('rir', { n: inDeload(k) ? range(3, 4) : range(...e.rir) }), t('restShort', { n: secs(e.rest) })].join(sep())}</p></div>
   <section class="field">${big}<p class="why">${t(why, { r: range(e.lo, e.hi), i: range(...e.rir), hi: L(e.hi), lo: L(e.lo), d: a.d ? wt(Math.abs(a.d)) : '', l: a.last ? list(a.last) : '' })}</p><div id="plates">${platesFor(e, rs)}</div></section>`;
   if (e.eq === 'bw') h += `<div style="padding:14px var(--pad) 0"><div class="seg"><button data-a="neg" data-v="0" aria-pressed="${!neg}">${t('weighted')}</button><button data-a="neg" data-v="1" aria-pressed="${neg}">${t('assisted')}</button></div></div>`;
-  h += `<div class="hd"><span></span><span>${unit()}</span><span>${t('reps')}</span><span></span></div><ul id="sets">${rs.map((s, j) => setRow(e, s, j, rec[j])).join('')}</ul>
+  h += `<div class="hd"><span></span><span>${unit()}</span><span>${t('reps')}</span><span>${t('done')}</span></div><ul id="sets">${rs.map((s, j) => setRow(e, s, j, rec[j], ghost(e, rs, j))).join('')}</ul>
   <div class="setacts"><button class="txt" data-a="addSet">${t('addSet')}</button>${rs.length > 1 ? `<button class="txt" data-a="dropSet">${t('dropSet')}</button>` : ''}</div>`;
   if (done) {
     const v = verdict(e, k), W = v.w != null ? loadTxt(e, v.w) : '', head = { up: 'nUp', hold: 'nHold', rir: 'nHold', stall: 'nHold', down: 'nDown' }[v.kind];
@@ -235,10 +235,12 @@ function viewLift(id) {
   if (past.length) h += `<section class="sec"><h2>${t('before')}</h2><ul class="hist">${past.map((s) => `<li><span class="mut">${dShort(s.date)}</span><b>${setsTxt(e, s.sets)}</b></li>`).join('')}</ul><button class="txt" data-a="lift" data-id="${id}">${t('seeAll')}</button></section>`;
   return h;
 }
-function setRow(e, s, j, rec) {
+/* The grey number in an empty reps box: the set before it, or the bottom of the range. Ticking the set logs it. */
+const ghost = (e, rs, j) => rs.slice(0, j).reverse().find((s) => s.r)?.r ?? e.lo;
+function setRow(e, s, j, rec, hint) {
   const p = s.r == null ? 0 : Math.max(0, Math.min(1, (s.r - e.lo + 1) / (e.hi - e.lo + 1))) * 100, w = s.w == null ? '' : n1(Math.abs(toDisp(s.w))).replace(/,/g, '');
   const cell = (f, v, cls, lab, ph, st) => `<div class="step ${cls}" dir="ltr"${st}><button data-a="nudge" data-f="${f}" data-n="-1" tabindex="-1" aria-label="${t('less')}">${I.minus}</button><input data-f="${f}" inputmode="${f === 'w' ? 'decimal' : 'numeric'}" value="${v}" placeholder="${ph}" aria-label="${t('set')} ${j + 1}, ${lab}" autocomplete="off" enterkeyhint="done"><button data-a="nudge" data-f="${f}" data-n="1" tabindex="-1" aria-label="${t('more')}">${I.plus}</button></div>`;
-  return `<li data-j="${j}"><div class="st"><b class="num">${j + 1}</b>${cell('w', w, '', unit(), '–', '')}${cell('r', s.r ?? '', 'gauge' + (s.r >= e.hi ? ' top' : ''), t('reps'), e.lo, ` style="--p:${p}%"`)}<button class="ck" data-a="tick" aria-pressed="${!!s.ok}" aria-label="${t('tick', { n: j + 1 })}">${I.tick}</button></div>${rec ? `<div class="pr"><mark>${t('record')}</mark></div>` : ''}</li>`;
+  return `<li data-j="${j}"><div class="st"><b class="num">${j + 1}</b>${cell('w', w, '', unit(), '–', '')}${cell('r', s.r ?? '', 'gauge' + (s.r >= e.hi ? ' top' : ''), t('reps'), hint, ` style="--p:${p}%"`)}<button class="ck" data-a="tick" aria-pressed="${!!s.ok}" aria-label="${t('tick', { n: j + 1 })}">${I.tick}</button></div>${rec ? `<div class="pr"><mark>${t('record')}</mark></div>` : ''}</li>`;
 }
 function platesFor(e, rs) {
   if (e.eq !== 'bar') return '';
@@ -422,9 +424,9 @@ function openSheet(title, body, wire) {
 const closeSheet = () => sheet.open && sheet.close();
 sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
 let toastT;
-function toast(msg, { undo, hot } = {}) {
+function toast(msg, { undo, hot, top } = {}) {
   const el = $('#toast');
-  el.className = hot ? 'hot' : '';
+  el.className = hot ? 'hot' : top ? 'top' : '';
   el.replaceChildren(Object.assign(document.createElement('span'), { textContent: msg }));
   if (undo) { const b = Object.assign(document.createElement('button'), { textContent: t('undo') }); b.onclick = () => { el.hidden = true; undo(); }; el.append(b); }
   el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, undo ? 6000 : 3200);
@@ -484,6 +486,8 @@ let rest = null, beeped = false, audio = null;
 try { const r = JSON.parse(localStorage.getItem('hadid-rest')); if (r && r.end > Date.now() - 6e4) rest = r; } catch { /* nothing to resume */ }
 const keepRest = () => { try { rest ? localStorage.setItem('hadid-rest', JSON.stringify(rest)) : localStorage.removeItem('hadid-rest'); } catch { /* storage is off */ } };
 function startRest([a, b]) { if (!b) return; const n = Date.now(); rest = { from: n, min: n + a * 1e3, end: n + b * 1e3 }; beeped = false; keepRest(); paintRest(); }
+/* Phones allow sound only after a tap, so it is woken by the tap that starts the timer. */
+function sound() { if (!audio) try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* no sound */ } audio?.resume?.().catch(() => {}); }
 function beep() {
   if (!S.sound || !audio) return;
   try { const t0 = audio.currentTime; [0, 0.22, 0.44].forEach((d, i) => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = i === 2 ? 1175 : 880; g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.18); o.connect(g).connect(audio.destination); o.start(t0 + d); o.stop(t0 + d + 0.2); }); navigator.vibrate?.([120, 80, 120]); } catch { /* sound is a bonus */ }
@@ -492,11 +496,20 @@ function paintRest() {
   const host = $('#rest'), now = Date.now();
   if (rest && now > rest.end + 6e4) { rest = null; keepRest(); }
   document.body.classList.toggle('resting', !!rest);
-  host.hidden = !rest;
+  /* On a lift the timer is always there: waiting, with this lift's rest, until a set is ticked or Start is tapped. */
+  const e = !rest && route().v === 'lift' ? lift() : null;
+  host.hidden = !rest && !e;
+  host.classList.toggle('idle', !!e);
+  document.body.classList.toggle('dock', !!rest || !!e);
+  if (e) {
+    host.classList.remove('go');
+    if (host.dataset.l !== S.lang + 'idle') { host.dataset.l = S.lang + 'idle'; host.innerHTML = `<div><span><b class="num tm"></b><small>${t('restWait')}</small></span><button data-a="restSet" data-n="-15" dir="ltr" aria-label="${t('less')}">−15</button><button data-a="restSet" data-n="15" dir="ltr" aria-label="${t('more')}">+15</button><button data-a="restStart">${t('restStart')}</button></div>`; }
+    $('.tm', host).textContent = L(clock(e.rest[1]));
+  }
   if (!rest) return;
   const left = Math.max(0, Math.ceil((rest.end - now) / 1e3)), over = left === 0;
   if (over && !beeped) { beeped = true; if (now - rest.end < 3e3) beep(); }
-  if (!host.firstChild || host.dataset.l !== S.lang) { host.dataset.l = S.lang; host.innerHTML = `<div><span class="bar2"><i></i></span><span><b class="num tm" role="timer"></b><small></small></span><button data-a="rest" data-n="-15" dir="ltr">−15</button><button data-a="rest" data-n="15" dir="ltr">+15</button><button data-a="rest" data-n="0"></button></div>`; }
+  if (host.dataset.l !== S.lang + 'run') { host.dataset.l = S.lang + 'run'; host.innerHTML = `<div><span class="bar2"><i></i></span><span><b class="num tm" role="timer"></b><small></small></span><button data-a="rest" data-n="-15" dir="ltr">−15</button><button data-a="rest" data-n="15" dir="ltr">+15</button><button data-a="rest" data-n="0"></button></div>`; }
   host.classList.toggle('go', over);
   $('.tm', host).textContent = L(clock(left));
   $('small', host).textContent = now >= rest.min || over ? t('restGo') : t('restLabel');
@@ -566,12 +579,13 @@ const act = {
   },
   tick: (d, b) => {
     const e = lift(), k = ui.date, j = +b.closest('[data-j]').dataset.j, g = entry(e, k), s = g.sets[j];
-    if (!audio) try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* no sound */ }
-    audio?.resume?.();
-    if (!s.ok && (s.w == null || !s.r)) { commit(); toast(t(s.w == null ? 'needW' : 'needR')); $(`[data-j="${j}"] input[data-f=${s.w == null ? 'w' : 'r'}]`)?.focus(); return; }
+    sound();
+    if (!s.ok && s.w == null) { commit(); toast(t('needW'), { top: true }); $(`[data-j="${j}"] input[data-f=w]`)?.focus(); return; }
+    if (!s.ok && !s.r) s.r = ghost(e, g.sets, j);
     const was = exDone(e, k);
     s.ok = !s.ok;
-    if (s.ok && live(k)) { delete S.logs[k].end; startRest(e.rest); }
+    if (s.ok && live(k)) delete S.logs[k].end;
+    if (s.ok && (live(k) || (!ui.backTo && monday(k) === monday(today())))) startRest(e.rest);
     if (!trained(S.logs[k])) delete S.logs[k].start;
     commit();
     if (!was && exDone(e, k)) ui.slid = e.id;
@@ -605,6 +619,8 @@ const act = {
   restore: (d) => { const e = findEx(d.id); delete editPlan()[e.day].find((x) => x.id === d.id).off; ui.openDay = e.day; commit(); render(true); },
   resetPlan: () => ask(t('plReset'), t('plResetQ'), t('plRestore'), () => undoable(t('plReset'), () => { S.plan = null; })),
   deload: (d) => { S.deload = d.v === '1' ? today() : null; const l = S.logs[today()]; if (l) { if (d.v === '1') l.deload = true; else delete l.deload; } commit(); render(true); },
+  restStart: () => { sound(); startRest(lift().rest); awake(); },
+  restSet: (d) => { const e = lift(), x = editPlan()[e.day].find((q) => q.id === e.id), max = Math.min(600, Math.max(15, x.rest[1] + +d.n)); x.rest = [Math.min(x.rest[0], max), max]; commit(); render(true); },
   rest: (d) => { const n = +d.n; if (!n) rest = null; else if (rest) { const now = Date.now(); rest.end = Math.max(now, rest.end) + n * 1e3; if (rest.end <= now) rest.end = now; if (rest.end > now) beeped = false; } keepRest(); paintRest(); awake(); },
 };
 /* A new weight carries down to the sets that are still to do. */
@@ -616,13 +632,28 @@ function paintSets(e) {
     const s = rs[j], [w, r] = [$('input[data-f=w]', li), $('input[data-f=r]', li)];
     if (document.activeElement !== w) w.value = s.w == null ? '' : n1(Math.abs(toDisp(s.w))).replace(/,/g, '');
     if (document.activeElement !== r) r.value = s.r ?? '';
+    r.placeholder = ghost(e, rs, j);
     $('.gauge', li).classList.toggle('top', s.r >= e.hi);
     $('.gauge', li).style.setProperty('--p', (s.r == null ? 0 : Math.max(0, Math.min(1, (s.r - e.lo + 1) / (e.hi - e.lo + 1))) * 100) + '%');
   });
   const p = $('#plates'); if (p) p.innerHTML = platesFor(e, rs);
 }
-document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-a]'); if (b && !b.disabled) act[b.dataset.a]?.(b.dataset, b); });
-document.addEventListener('focusin', (ev) => { const i = ev.target; if (i.matches?.('.step input, [data-f=bval], [data-f=cardio]')) setTimeout(() => i.setSelectionRange?.(0, 99)); });
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-a]'), typing = document.activeElement;
+  if (!b || b.disabled) return;
+  /* On iPhone a tap on a button leaves the field open: close it first, so what was typed counts and the keyboard goes. */
+  if (typing !== b && typing?.matches?.('input, textarea')) typing.blur();
+  act[b.dataset.a]?.(b.dataset, b);
+});
+/* Keep numbers as they are typed. An empty field waits for the change event, since it may be on its way to a new number. */
+document.addEventListener('input', (ev) => {
+  const i = ev.target, f = i.dataset?.f, v = parse(i.value);
+  if ((f !== 'w' && f !== 'r') || v == null || (f === 'r' && v < 1)) return;
+  const g = entry(lift(), ui.date), j = +i.closest('[data-j]').dataset.j, s = g.sets[j];
+  if (f === 'r') s.r = Math.min(500, Math.round(v)); else putWeight(g, j, toKg(Math.min(2000, Math.abs(v)) * ((g.neg ?? s.w < 0) ? -1 : 1)));
+  commit();
+});
+document.addEventListener('focusin', (ev) => { const i = ev.target; if (i.matches?.('.step input, [data-f=bval], [data-f=cardio]')) { const v = i.value; setTimeout(() => { if (i.value === v) i.setSelectionRange?.(0, 99); }); } });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches?.('input')) ev.target.blur(); });
 document.addEventListener('change', (ev) => {
   const i = ev.target, f = i.dataset?.f;

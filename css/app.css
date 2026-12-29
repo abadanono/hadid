@@ -101,7 +101,7 @@ main { padding-bottom: calc(var(--tabs) + 32px); }
 .li .rt .num { display: block; font-size: 22px; line-height: 1.2; white-space: nowrap; }
 .li .rt .num small { font-size: 14px; font-weight: 500; font-stretch: 100%; }
 .li.ok .nm { color: var(--mut); }
-.ck { width: 46px; height: 46px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--ink); display: grid; place-items: center; color: transparent; flex: none; }
+.ck { width: 46px; height: 46px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--ink); display: grid; place-items: center; color: #b9b4b0; flex: none; }
 .ck[aria-pressed=true], .ck.on { background: var(--ink); color: var(--pop); }
 .li .ck { width: 34px; height: 34px; justify-self: end; }
 /* Cardio: the session drawn like a treadmill display, then each step with its numbers */
@@ -198,7 +198,11 @@ details[open] > summary > svg { transform: rotate(180deg); }
 .solo #rest > div { padding-bottom: calc(12px + var(--bot)); }
 .solo .tabs { display: none; }
 .solo main { padding-bottom: calc(40px + var(--bot)); }
-.solo.resting main { padding-bottom: calc(130px + var(--bot)); }
+.solo.dock main { padding-bottom: calc(130px + var(--bot)); }
+#rest.idle > div { background: #fff; color: var(--ink); border-top: 2px solid var(--ink); }
+#rest.idle small { color: var(--mut); }
+#rest.idle button { background: var(--wash); }
+#rest.idle button:last-child { background: var(--ink); color: #fff; padding: 0 16px; }
 
 /* Charts */
 .chart { position: relative; touch-action: pan-y; direction: ltr; }
@@ -287,5 +291,8 @@ dialog[open] { animation: rise .24s cubic-bezier(.2, .9, .3, 1); }
 #toast button { color: var(--pop); font-weight: 700; min-height: 44px; padding: 0 4px; }
 #toast.hot { background: var(--pop); color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
 .resting #toast, .solo #toast { bottom: calc(var(--tabs) + 96px); }
+/* Above the keyboard, for messages about a field. */
+#toast.top { top: calc(var(--top) + 10px); bottom: auto; }
+.solo #toast.top { bottom: auto; }
 @media (max-width: 374px) { :root { --pad: 14px; } .hd, .st { gap: 5px; } .step { grid-template-columns: 31px 1fr 31px; } .step input { font-size: 17px; } }
 @media (prefers-reduced-motion: reduce) { *, ::backdrop { animation: none !important; transition: none !important; } }
